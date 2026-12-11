@@ -1,0 +1,424 @@
+.recap-home {
+  width: min(100% - 80px, 1120px);
+  margin-inline: auto;
+}
+
+.recap-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+  align-items: center;
+  min-height: 570px;
+  gap: clamp(24px, 4vw, 60px);
+  padding-block: 40px 46px;
+}
+
+.recap-hero-copy {
+  animation: recap-home-reveal 510ms cubic-bezier(.22, .61, .36, 1) both;
+}
+
+.recap-hero-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--accent, #ddf677);
+  font-size: 0.84rem;
+  font-weight: 650;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  margin: 0 0 24px;
+}
+
+.recap-hero-label::before {
+  content: '';
+  width: 18px;
+  height: 1px;
+  background: currentColor;
+}
+
+.recap-hero h1 {
+  color: var(--paper, #f4efec);
+  font-family: var(--display, Georgia, serif);
+  font-weight: 400;
+  font-size: clamp(4.3rem, 7.1vw, 7.15rem);
+  line-height: 0.79;
+  letter-spacing: -0.048em;
+  margin: 0;
+}
+
+.recap-hero h1 em {
+  display: block;
+  color: var(--lavender, #cec3ff);
+  font-weight: 400;
+  line-height: .98;
+  margin-top: 0.05em;
+}
+
+.recap-hero-description {
+  max-width: 390px;
+  color: var(--muted, #b8b3ba);
+  font-size: 1.05rem;
+  line-height: 1.65;
+  margin: 27px 0 0;
+}
+
+.recap-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.recap-hero-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 49px;
+  padding: 0 19px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.recap-hero-actions button:hover {
+  transform: translateY(-2px);
+}
+
+.recap-home-start {
+  color: #191c10;
+  background: var(--accent, #ddf677);
+  border: 1px solid var(--accent, #ddf677);
+}
+
+.recap-home-start:hover {
+  background: #ebff9f;
+  border-color: #ebff9f;
+}
+
+.recap-home-example {
+  background: #ffffff08;
+  border: 1px solid #ffffff25;
+  color: var(--paper, #f4efec);
+}
+
+.recap-home-example:hover {
+  background: #ffffff12;
+  border-color: #ffffff48;
+}
+
+.recap-home-example svg {
+  color: var(--lavender, #cec3ff);
+}
+
+.recap-home-privacy {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 16px 0 0;
+  color: var(--muted, #b8b3ba);
+  font-size: 0.83rem;
+}
+
+.recap-home-privacy svg {
+  color: var(--lavender, #cec3ff);
+}
+
+.recap-collage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: min(100%, 515px);
+  height: 478px;
+  margin-inline: auto;
+  animation: recap-home-reveal 620ms 45ms cubic-bezier(.22, .61, .36, 1) both;
+}
+
+.recap-collage-glow {
+  position: absolute;
+  inset: 3% -4%;
+  z-index: -2;
+  background: radial-gradient(ellipse at 48% 53%, #5b3e781f 6%, #3e326a12 38%, transparent 71%);
+}
+
+.recap-print {
+  position: absolute;
+  display: grid;
+  gap: 8px;
+  width: 35%;
+  max-width: 189px;
+  padding: 8px 8px 12px;
+  color: #343036;
+  background: #dcd4c9;
+  box-shadow: 0 15px 45px #0009;
+}
+
+.recap-print img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1.2;
+  object-fit: cover;
+}
+
+.recap-print span {
+  font-family: var(--display, Georgia, serif);
+  font-size: 0.94rem;
+  font-style: italic;
+  line-height: 1.05;
+  margin-left: 4px;
+}
+
+.recap-print-left {
+  left: 2%;
+  top: 21%;
+  transform: rotate(-13deg);
+}
+
+.recap-print-right {
+  right: 1%;
+  bottom: 16%;
+  transform: rotate(13deg);
+  background: #d6cde0;
+}
+
+.recap-cover {
+  position: relative;
+  display: block;
+  width: min(56%, 240px);
+  aspect-ratio: 9 / 16;
+  border: 5px solid #242026;
+  outline: 1px solid #ffffff33;
+  border-radius: 21px;
+  transform: rotate(-1deg);
+  overflow: hidden;
+  color: #f9f3eb;
+  text-align: left;
+  background: #1e152a;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 0 23px 54px #000a, 0 2px 10px #160a23;
+  transition: transform 250ms cubic-bezier(.22,.61,.36,1), outline-color 200ms ease;
+}
+
+.recap-cover:hover {
+  transform: translateY(-5px) rotate(0);
+  outline-color: #dfd4ffb0;
+}
+
+.recap-cover:focus-visible,
+.recap-hero-actions button:focus-visible {
+  outline: 2px solid var(--lavender, #cec3ff);
+  outline-offset: 4px;
+}
+
+.recap-cover img,
+.recap-cover-shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.recap-cover img {
+  object-fit: cover;
+}
+
+.recap-cover-shade {
+  background: linear-gradient(180deg, #0e0a15a6, transparent 43%, transparent 54%, #130d1ee0 94%);
+}
+
+.recap-cover-top {
+  position: absolute;
+  top: 5%;
+  inset-inline: 8%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+.recap-cover-top span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  letter-spacing: 0;
+}
+
+.recap-cover-year {
+  position: absolute;
+  top: 11%;
+  inset-inline: 8%;
+  font-family: var(--display, Georgia, serif);
+  font-size: clamp(2.9rem, 5vw, 4.5rem);
+  font-weight: 400;
+  letter-spacing: -0.055em;
+  line-height: 0.9;
+}
+
+.recap-cover-play {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  top: 51%;
+  left: 50%;
+  width: 45px;
+  aspect-ratio: 1;
+  border: 1px solid #ffffff9c;
+  border-radius: 50%;
+  background: #38304466;
+  backdrop-filter: blur(5px);
+  transform: translate(-50%, -50%);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.recap-cover-play svg {
+  margin-left: 2px;
+}
+
+.recap-cover:hover .recap-cover-play {
+  background: var(--accent, #ddf677);
+  color: #181b0d;
+}
+
+.recap-cover-caption {
+  position: absolute;
+  bottom: 9%;
+  inset-inline: 8%;
+  font-family: var(--display, Georgia, serif);
+  font-size: clamp(1.2rem, 2.5vw, 1.65rem);
+  font-weight: 400;
+  font-style: italic;
+  line-height: 1.05;
+}
+
+.recap-cover-progress {
+  position: absolute;
+  bottom: 4.5%;
+  inset-inline: 8%;
+  display: flex;
+  gap: 4px;
+}
+
+.recap-cover-progress i {
+  height: 2px;
+  flex: 1;
+  background: #ffffff50;
+  border-radius: 2px;
+}
+
+.recap-cover-progress i:first-child {
+  background: #f9f3eb;
+}
+
+.recap-home-stages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 22px 0 28px;
+  border-top: 1px solid var(--line, #ffffff23);
+  list-style: none;
+}
+
+.recap-home-stages li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.recap-home-stage-icon {
+  display: grid;
+  flex: 0 0 38px;
+  height: 38px;
+  place-items: center;
+  color: var(--lavender, #cec3ff);
+  background: #cec3ff0f;
+  border: 1px solid #cec3ff20;
+  border-radius: 8px;
+}
+
+.recap-home-stages strong {
+  display: block;
+  color: var(--paper, #f4efec);
+  font-size: 0.9rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.recap-home-stages p {
+  color: var(--muted, #b8b3ba);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  margin: 3px 0 0;
+}
+
+@keyframes recap-home-reveal {
+  from { opacity: 0; translate: 0 10px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (max-width: 1000px) {
+  .recap-hero {
+    min-height: 515px;
+    padding-block: 34px;
+  }
+
+  .recap-collage { height: 416px; }
+}
+
+@media (max-width: 760px) {
+  .recap-home { width: min(100% - 40px, 560px); }
+
+  .recap-hero {
+    grid-template-columns: 1fr;
+    gap: 15px;
+    padding-block: 43px 17px;
+  }
+
+  .recap-hero h1 { font-size: clamp(3.45rem, 11.5vw, 6rem); }
+  .recap-hero-label { margin-bottom: 23px; }
+  .recap-hero-description { margin-top: 19px; }
+  .recap-hero-actions { margin-top: 23px; }
+
+  .recap-collage {
+    width: min(100%, 430px);
+    height: auto;
+    aspect-ratio: 1.04;
+  }
+
+  .recap-cover { width: min(52%, 212px); }
+  .recap-print-left { left: 5%; }
+  .recap-print-right { right: 5%; }
+
+  .recap-home-stages {
+    grid-template-columns: 1fr;
+    gap: 17px;
+  }
+}
+
+@media (max-width: 365px) {
+  .recap-home { width: calc(100% - 32px); }
+  .recap-hero h1 { font-size: clamp(3.05rem, 13vw, 3.3rem); }
+  .recap-hero-actions button { padding-inline: 12px; }
+  .recap-print { padding: 6px 6px 8px; }
+  .recap-print span { font-size: .79rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recap-hero-copy,
+  .recap-collage { animation: none; }
+
+  .recap-hero-actions button,
+  .recap-cover,
+  .recap-cover-play { transition: none; }
+
+  .recap-hero-actions button:hover { transform: none; }
+  .recap-cover:hover { transform: rotate(-1deg); }
+}
