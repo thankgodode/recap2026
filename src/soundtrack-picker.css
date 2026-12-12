@@ -1,0 +1,56 @@
+.soundtrack-summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #ffffff06;
+}
+
+.soundtrack-summary-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 7px;
+  background: #cec3ff1e;
+  color: var(--lavender);
+}
+
+.soundtrack-current, .soundtrack-option-info { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.soundtrack-current span, .soundtrack-option-info span, .soundtrack-status { color: var(--muted); font-size: .79rem; }
+.soundtrack-current strong, .soundtrack-option-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .87rem; }
+.soundtrack-browse { flex: none; min-height: 40px; padding-inline: 6px; font-size: .82rem; }
+.soundtrack-status { margin: 6px 0 0; }
+
+.soundtrack-dialog {
+  width: min(calc(100% - 26px), 405px);
+  max-width: none;
+  max-height: calc(100% - 26px);
+  max-height: calc(100dvh - 26px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #cec3ff38;
+  border-radius: 16px;
+  color: var(--paper);
+  background: #1a1720;
+  box-shadow: 0 22px 90px #090711a6;
+}
+
+.soundtrack-dialog::backdrop { background: #0d0b13b8; }
+.soundtrack-panel { padding: 14px; }
+.soundtrack-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.soundtrack-heading h2 { margin: 0; font-family: var(--display); font-size: 1.65rem; font-weight: 400; }
+.soundtrack-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.soundtrack-option { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 5px; border: 1px solid var(--line); border-radius: 9px; background: #ffffff04; }
+.soundtrack-option[data-selected='true'] { border-color: #cec3ff54; background: #cec3ff0e; }
+.soundtrack-preview, .soundtrack-use { flex: none; color: var(--lavender); }
+.soundtrack-use { min-width: 42px; font-size: .86rem; }
+.soundtrack-option[data-selected='true'] .soundtrack-use { color: var(--accent); }
+.soundtrack-options { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.soundtrack-options .text-button { gap: 6px; font-size: .85rem; }

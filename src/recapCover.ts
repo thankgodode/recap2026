@@ -1,4 +1,5 @@
 import type { Memory } from './memories'
+import { fitWholePhoto } from './photoFraming'
 import type { Look } from './video'
 
 const width = 720
@@ -87,7 +88,8 @@ async function drawMedia(context: CanvasRenderingContext2D, media: NonNullable<M
     await loadArtwork(artwork, url, signal)
     context.save()
     try {
-      if (media.kind === 'screenshot') {
+      if (media.kind !== 'video' && artwork instanceof HTMLImageElement &&
+          fitWholePhoto(media.kind, artwork.naturalWidth, artwork.naturalHeight)) {
         context.filter = 'blur(24px)'
         fitArtwork(context, artwork, -44, -44, width + 88, height + 88, false)
         context.filter = 'none'

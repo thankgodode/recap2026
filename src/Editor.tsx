@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { useForm, useStore } from '@tanstack/react-form'
 import { BookImage, Camera, Check, Film, ImagePlus, LockKeyhole, Pause, Play, ScanLine, Shuffle, Upload, X } from 'lucide-react'
+import { FramedPhoto } from './FramedPhoto'
 import { applyStoryTemplate, initialMemories, memoryHasContent, memoryIdea, PROMPTS, useMemoryMediaUrl } from './memories'
 import type { Memory } from './memories'
 import { MemoriesBoard } from './MemoriesBoard'
-import type { MusicTrack } from './music'
+import type { SoundtrackChoice } from './music'
+import { DEFAULT_SOUNDTRACK, SOUNDTRACKS } from './musicLibrary'
 import { Reveal } from './Reveal'
 import { Review } from './Review'
 import { MAX_CLIP_DURATION } from './video'
@@ -30,7 +32,7 @@ export default function Editor({ location, example, onNavigate, onMakeRecap }: E
   const form = useForm({ defaultValues: { scenes: initialMemories(example) } })
   const scenes = useStore(form.store, (state) => state.values.scenes)
   const [error, setError] = useState('')
-  const [music, setMusic] = useState<MusicTrack>()
+  const [musicChoice, setMusicChoice] = useState<SoundtrackChoice>({ kind: 'library', id: DEFAULT_SOUNDTRACK.id })
   const [look, setLook] = useState<Look>('original')
   const [effect, setEffect] = useState<MotionEffect>('fade')
   const [checking, setChecking] = useState(false)
@@ -161,7 +163,9 @@ export default function Editor({ location, example, onNavigate, onMakeRecap }: E
   }
 
   if (view === 'reveal') {
-    return <Reveal memories={reviewScenes} look={look} onClose={showMemories} onReview={showReview} onMakeRecap={onMakeRecap} />
+    const soundtrack = musicChoice.kind === 'upload' ? musicChoice.track.source :
+      SOUNDTRACKS.find(({ id }) => musicChoice.kind === 'library' && id === musicChoice.id)?.src
+    return <Reveal memories={reviewScenes} look={look} soundtrack={soundtrack} loopSoundtrack={musicChoice.kind === 'library'} onClose={showMemories} onReview={showReview} onMakeRecap={onMakeRecap} />
   }
 
   return (
@@ -186,8 +190,8 @@ export default function Editor({ location, example, onNavigate, onMakeRecap }: E
           scenes={reviewScenes}
           heading={heading}
           example={example}
-          music={music}
-          onMusicChange={setMusic}
+          musicChoice={musicChoice}
+          onMusicChange={setMusicChoice}
           look={look}
           onLookChange={setLook}
           effect={effect}
@@ -335,15 +339,16 @@ function checkMedia(file: File, video: boolean, signal: AbortSignal) {
 }
 
 function MemoryCard({ scene }: { scene: Scene }) {
-  const url = useMemoryMediaUrl(scene.media?.src)
+  const { media } = scene
+  const url = useMemoryMediaUrl(media?.src)
 
   return (
     <div className="editor-preview editor-preview--inset">
       <div className="preview-shell">
-        <div className={`memory-card${scene.media?.kind === 'screenshot' ? ' memory-card--fit' : ''}${url ? ' memory-card--media' : ''}`}>
-          {url && (scene.media?.kind === 'video'
+        <div className={`memory-card${url ? ' memory-card--media' : ''}`}>
+          {url && media && (media.kind === 'video'
             ? <MemoryClip key={url} url={url} />
-            : <img src={url} alt="" />)}
+            : <FramedPhoto key={url} src={url} kind={media.kind} />)}
           <div className="memory-card-top"><span>MY YEAR</span><span>2026</span></div>
           {!url && <Camera className="memory-card-camera" size={34} strokeWidth={1.15} aria-hidden="true" />}
           <div className="memory-card-title">{scene.caption.trim() || scene.prompt.trim() || 'Your memory goes here.'}</div>

@@ -37,13 +37,14 @@
   z-index: 2;
   inset: 0 0 auto;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   gap: 14px;
   align-items: center;
   padding: var(--reveal-top) var(--reveal-right) 8px var(--reveal-left);
   pointer-events: none;
 }
 
+.reveal-toolbar-actions { display: flex; gap: 8px; }
 .reveal-stage--cover .reveal-toolbar { background: linear-gradient(#15121c 60%, #15121c00); }
 .reveal-icon {
   width: 44px;
@@ -69,10 +70,8 @@
   background: radial-gradient(ellipse at 76% 19%, var(--memory-glow), transparent 62%), linear-gradient(145deg, var(--memory-base), #18131f 83%);
   animation: reveal-enter 320ms var(--ease) both;
 }
-.reveal-memory--warm { --memory-base: #362321; --memory-glow: #925d52; }
-.reveal-memory--warm .reveal-asset { filter: sepia(.2) saturate(1.15); }
-.reveal-memory--mono { --memory-base: #28282b; --memory-glow: #56555b; }
-.reveal-memory--mono .reveal-asset { filter: grayscale(1); }
+.reveal-memory--warm { --memory-base: #362321; --memory-glow: #925d52; --photo-filter: sepia(.2) saturate(1.15); }
+.reveal-memory--mono { --memory-base: #28282b; --memory-glow: #56555b; --photo-filter: grayscale(1); }
 .reveal-tap-area { position: absolute; inset: 0; cursor: pointer; touch-action: manipulation; }
 .reveal-memory--media .reveal-tap-area::after {
   position: absolute;
@@ -81,8 +80,8 @@
   background: linear-gradient(180deg, #12101b9b, transparent 24%, transparent 47%, #12101bd9 86%, #12101bf5);
   pointer-events: none;
 }
-.reveal-asset { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
-.reveal-memory--screenshot .reveal-asset { inset: 12% 7% auto; width: 86%; height: 69%; object-fit: contain; }
+.reveal-asset { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; filter: var(--photo-filter, none); }
+.reveal-memory--screenshot .framed-photo--whole .framed-photo-image { inset-inline: 7%; width: 86%; }
 .reveal-memory--screenshot .reveal-tap-area::after { background: linear-gradient(180deg, #12101b55, transparent 15%, transparent 61%, #181321d9 85%); }
 
 .reveal-memory-copy {

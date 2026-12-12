@@ -212,9 +212,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   background: #202052;
 }
 .memory-card { position: relative; isolation: isolate; display: grid; aspect-ratio: 9 / 16; overflow: hidden; background: linear-gradient(135deg, #34316e, #211f43 62%); }
-.memory-card img, .memory-card video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+.framed-photo { position: absolute; inset: 0; overflow: hidden; }
+.framed-photo img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.framed-photo-image { filter: var(--photo-filter, none); }
+.framed-photo--whole .framed-photo-image { inset: 12% 5% auto; width: 90%; height: 69%; object-fit: contain; }
+.framed-photo-backdrop { filter: var(--photo-filter, brightness(1)) blur(16px) brightness(.58); transform: scale(1.12); }
+.memory-card .framed-photo, .memory-card video { z-index: -2; }
+.memory-card video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .memory-card--media::after { position: absolute; inset: 0; z-index: -1; content: ''; background: linear-gradient(180deg, #110d1b8c, transparent 27%, transparent 53%, #110d1be0); }
-.memory-card--fit img { inset: 12% 5%; width: 90%; height: 69%; object-fit: contain; }
 .memory-card-top { position: absolute; top: 6%; inset-inline: 8%; display: flex; justify-content: space-between; color: var(--accent); font-size: .7rem; font-weight: 660; letter-spacing: .13em; }
 .memory-card-camera { align-self: center; justify-self: center; color: var(--lavender); opacity: .8; }
 .memory-card-title { position: absolute; inset: auto 8% 9%; color: #faf4e9; font: 400 clamp(1.3rem, 2.7vw, 2.3rem)/1.05 var(--display); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
@@ -250,22 +255,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .effect-button svg { flex: none; color: var(--lavender); }
 .effect-button--light-leak svg { color: #f7b481; }
 .music-settings { margin-top: 15px; max-width: 410px; }
-.music-empty { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 11px; }
-.music-empty > span, .music-track-info > span, .music-status { color: var(--muted); font-size: .82rem; }
-.music-track {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: #ffffff06;
-}
-.music-track-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 7px; color: var(--lavender); background: #cec3ff1e; }
-.music-track-info { display: grid; gap: 1px; min-width: 0; flex: 1; }
-.music-track-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .87rem; }
-.music-track .text-button { min-height: 40px; padding-inline: 6px; font-size: .82rem; }
-.music-status { margin: 6px 0 0; }
 .review-actions { margin-top: 24px; }
 .device-export-result { margin-top: 24px; }
 .device-export-result + .review-actions { margin-top: 6px; }

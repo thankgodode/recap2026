@@ -5,7 +5,7 @@ import type { Look, MotionEffect, PreparedRecap, Scene } from './video'
 type UploadedMedia = { kind: NonNullable<Scene['media']>['kind']; part: string }
 type DemoMedia = { kind: 'image'; src: string }
 type JobScene = Omit<Scene, 'media'> & { media?: UploadedMedia | DemoMedia }
-type RenderJob = { scenes: JobScene[]; look: Look; effect: MotionEffect; music?: string }
+type RenderJob = { scenes: JobScene[]; look: Look; effect: MotionEffect; music?: string; loopMusic?: boolean }
 
 function showStatus(text: string) {
   const status = document.getElementById('render-status')
@@ -80,7 +80,7 @@ async function renderJob() {
 
     const output = await exportRecap(recap, spec.look, {
       effect: spec.effect,
-      music: track && soundtrackForDuration(track, recap.duration),
+      music: track && soundtrackForDuration(track, recap.duration, spec.loopMusic),
       signal: controller.signal,
       onProgress: reportProgress,
     })

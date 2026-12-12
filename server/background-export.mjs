@@ -119,7 +119,8 @@ function readSpec(form) {
     return result;
   });
   const music = spec.music === undefined ? undefined : selectPart(form, uploads, spec.music, 'audio');
-  return { specification: { scenes, look: spec.look, effect: spec.effect, music }, uploads };
+  const loopMusic = Boolean(music) && spec.loopMusic === true;
+  return { specification: { scenes, look: spec.look, effect: spec.effect, music, loopMusic }, uploads };
 }
 
 function sendJson(response, status, value) {

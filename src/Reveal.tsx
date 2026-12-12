@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { ArrowLeft, ArrowRight, Download, LoaderCircle, Pause, Play, Share2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Download, LoaderCircle, Pause, Play, Share2, Volume2, VolumeX, X } from 'lucide-react'
+import { FramedPhoto } from './FramedPhoto'
 import { memoryIdea, useMemoryMediaUrl } from './memories'
 import type { Memory } from './memories'
 import { createRecapCover } from './recapCover'
@@ -11,19 +12,26 @@ import './reveal.css'
 type RevealProps = {
   memories: Memory[]
   look: Look
+  soundtrack?: File | string
+  loopSoundtrack: boolean
   onClose: () => void
   onReview: () => void
   onMakeRecap?: () => void
 }
 
-export function Reveal({ memories, look, onClose, onReview, onMakeRecap }: RevealProps) {
+export function Reveal({ memories, look, soundtrack, loopSoundtrack, onClose, onReview, onMakeRecap }: RevealProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const coverHeading = useRef<HTMLHeadingElement>(null)
+  const audio = useRef<HTMLAudioElement>(null)
   const [index, setIndex] = useState(0)
   const [storyVisible, setStoryVisible] = useState(false)
+  const [soundOff, setSoundOff] = useState(false)
+  const [audible, setAudible] = useState(false)
+  const soundtrackUrl = useMemoryMediaUrl(soundtrack)
   const [coverId, setCoverId] = useState(() => (memories.find(({ media }) => media) ?? memories[0])?.id)
   const memory = memories[index]
+  const inStory = Boolean(memory)
   const selected = memories.find(({ id }) => id === coverId) ?? memories[0]
   const chapter = memories.find(({ story, prompt }) => story === 'chapter' && prompt.trim())?.prompt.trim() ?? ''
   const revealCaption = hasScreenshotCaption(memory)
@@ -49,8 +57,31 @@ export function Reveal({ memories, look, onClose, onReview, onMakeRecap }: Revea
     if (!memory) coverHeading.current?.focus({ preventScroll: true })
   }, [memory])
 
+  useEffect(() => {
+    const element = audio.current
+    if (!element || !inStory || soundOff) return
+    void element.play().catch(() => undefined)
+    return () => element.pause()
+  }, [inStory, soundOff, soundtrackUrl])
+
+  function toggleSoundtrack() {
+    const element = audio.current
+    if (!element) return
+    if (!element.paused) {
+      setSoundOff(true)
+      element.pause()
+    } else {
+      setSoundOff(false)
+      void element.play().catch(() => undefined)
+    }
+  }
+
   function advance() {
     if (!memory) return
+    const element = audio.current
+    if (!soundOff && element?.paused && !element.ended && (revealCaption && !storyVisible || index < memories.length - 1)) {
+      void element.play().catch(() => undefined)
+    }
     if (revealCaption && !storyVisible) {
       setStoryVisible(true)
       return
@@ -91,6 +122,7 @@ export function Reveal({ memories, look, onClose, onReview, onMakeRecap }: Revea
       onKeyDown={handleKeys}
       onCancel={(event) => { event.preventDefault(); onClose() }}
     >
+      {soundtrackUrl && <audio ref={audio} src={soundtrackUrl} loop={loopSoundtrack} preload="none" onPlaying={() => setAudible(true)} onPause={() => setAudible(false)} onEnded={() => setAudible(false)} />}
       <div className={`reveal-stage${memory ? '' : ' reveal-stage--cover'}`}>
         <span className="reveal-announcement" aria-live="polite" aria-atomic="true">
           {memory && `Memory ${index + 1} of ${memories.length}. ${title}${caption ? `. ${caption}` : ''}`}
@@ -102,7 +134,14 @@ export function Reveal({ memories, look, onClose, onReview, onMakeRecap }: Revea
           {memory ? (
             <progress className="reveal-progress" value={index + 1} max={memories.length} aria-label={`Memory ${index + 1} of ${memories.length}`} />
           ) : <span />}
-          <button type="button" className="icon-button reveal-icon" ref={closeButton} aria-label="Close reveal" onClick={onClose}><X size={22} aria-hidden="true" /></button>
+          <div className="reveal-toolbar-actions">
+            {memory && soundtrackUrl && (
+              <button type="button" className="icon-button reveal-icon" aria-label={audible ? 'Mute soundtrack' : 'Play soundtrack'} onClick={toggleSoundtrack}>
+                {audible ? <Volume2 size={20} aria-hidden="true" /> : <VolumeX size={20} aria-hidden="true" />}
+              </button>
+            )}
+            <button type="button" className="icon-button reveal-icon" ref={closeButton} aria-label="Close reveal" onClick={onClose}><X size={22} aria-hidden="true" /></button>
+          </div>
         </header>
 
         {memory ? (
@@ -157,13 +196,14 @@ type RevealMemoryProps = {
 }
 
 function RevealMemory({ memory, look, title, caption, nextLabel, onAdvance }: RevealMemoryProps) {
-  const url = useMemoryMediaUrl(memory.media?.src)
+  const { media } = memory
+  const url = useMemoryMediaUrl(media?.src)
   const video = useRef<HTMLVideoElement>(null)
   const next = useRef<HTMLButtonElement>(null)
   const [playing, setPlaying] = useState(false)
   const [failed, setFailed] = useState(false)
-  const clip = memory.media?.kind === 'video'
-  const screenshot = memory.media?.kind === 'screenshot'
+  const clip = media?.kind === 'video'
+  const screenshot = media?.kind === 'screenshot'
 
   useEffect(() => {
     if (document.activeElement === document.body) next.current?.focus({ preventScroll: true })
@@ -199,7 +239,7 @@ function RevealMemory({ memory, look, title, caption, nextLabel, onAdvance }: Re
   return (
     <section className={`reveal-memory reveal-memory--${look}${screenshot ? ' reveal-memory--screenshot' : ''}${url && !failed ? ' reveal-memory--media' : ''}`}>
       <div className="reveal-tap-area" onClick={onAdvance}>
-        {url && !failed && (clip ? (
+        {url && media && !failed && (media.kind === 'video' ? (
           <video
             ref={video}
             className="reveal-asset"
@@ -215,7 +255,7 @@ function RevealMemory({ memory, look, title, caption, nextLabel, onAdvance }: Re
             onError={() => setFailed(true)}
           />
         ) : (
-          <img className="reveal-asset" src={url} alt="" onError={() => setFailed(true)} />
+          <FramedPhoto key={url} src={url} kind={media.kind} onError={() => setFailed(true)} />
         ))}
         <div className="reveal-memory-copy">
           <h1>{title}</h1>

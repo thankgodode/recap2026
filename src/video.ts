@@ -22,6 +22,7 @@ import {
 import softwareEncoderUrl from 'h264-mp4-encoder/embuild/dist/h264-mp4-encoder.web.js?url';
 import aacEncoderWorkerUrl from '../node_modules/@mediabunny/aac-encoder/dist/bundles/mediabunny-aac-encoder.worker.js?url';
 import { createExportLifecycle, type ExportLifecycle, type ExportStage } from './exportLifecycle';
+import { fitWholePhoto } from './photoFraming';
 
 export const WIDTH = 720;
 export const HEIGHT = 1280;
@@ -115,7 +116,8 @@ async function prepareImage(
     const context = canvas.getContext('2d');
     if (!context) throw new Error('This browser couldn’t open the image canvas.');
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const backdrop = media.kind === 'screenshot' ? prepareScreenshotBackdrop(canvas) : undefined;
+    const fit = fitWholePhoto(media.kind, image.naturalWidth, image.naturalHeight);
+    const backdrop = fit ? preparePhotoBackdrop(canvas) : undefined;
     return { kind: media.kind, canvas, backdrop };
   } catch {
     signal?.throwIfAborted();
@@ -564,7 +566,7 @@ function wrapLines(context: CanvasRenderingContext2D, text: string, width: numbe
   return lines;
 }
 
-function prepareScreenshotBackdrop(source: HTMLCanvasElement) {
+function preparePhotoBackdrop(source: HTMLCanvasElement) {
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH / 4;
   canvas.height = HEIGHT / 4;
@@ -618,8 +620,8 @@ function drawScene(
   if (media) {
     context.save();
     context.globalAlpha = opacity;
-    const screenshot = scene.media?.kind === 'screenshot' ? scene.media : undefined;
-    const backdrop = screenshot?.backdrop ?? media;
+    const photoBackdrop = scene.media?.kind !== 'video' ? scene.media?.backdrop : undefined;
+    const backdrop = photoBackdrop ?? media;
     if (effect === 'zoom' && scene.media?.kind === 'image') {
       const progress = time / sceneDuration;
       const eased = progress * progress * (3 - 2 * progress);
@@ -630,7 +632,7 @@ function drawScene(
       fitMedia(context, backdrop, 0, 0, WIDTH, HEIGHT, false);
     }
 
-    if (screenshot) {
+    if (photoBackdrop) {
       context.fillStyle = 'rgb(17 13 27 / 46%)';
       context.fillRect(0, 0, WIDTH, HEIGHT);
       fitMedia(context, media, 36, 138, WIDTH - 72, 818, true);

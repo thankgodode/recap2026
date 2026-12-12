@@ -1,3 +1,5 @@
+import type { SoundtrackId } from './musicLibrary'
+
 const SAMPLE_RATE = 48_000
 const CHANNELS = 2
 const MAX_MUSIC_SIZE = 30 * 1024 * 1024
@@ -9,6 +11,11 @@ export type MusicTrack = {
   source: File
   sourceDuration: number
 }
+
+export type SoundtrackChoice =
+  | { kind: 'library'; id: SoundtrackId }
+  | { kind: 'upload'; track: MusicTrack }
+  | { kind: 'none' }
 
 export async function prepareMusic(file: File, signal: AbortSignal, duration = INITIAL_MUSIC_DURATION): Promise<MusicTrack> {
   if (file.size > MAX_MUSIC_SIZE) throw new Error('Choose a music file under 30 MB.')
@@ -36,17 +43,20 @@ export async function prepareMusic(file: File, signal: AbortSignal, duration = I
   }
 }
 
-export function soundtrackForDuration(track: MusicTrack, duration: number) {
+export function soundtrackForDuration(track: MusicTrack, duration: number, loop = false) {
   const { sampleRate, numberOfChannels } = track.buffer
   const length = Math.round(duration * sampleRate)
-  const audibleLength = Math.min(length, track.buffer.length)
+  const audibleLength = loop ? length : Math.min(length, track.buffer.length)
   const fadeLength = Math.min(audibleLength, Math.round(0.4 * sampleRate))
   const fadeSpan = Math.max(1, fadeLength - 1)
   const result = new AudioBuffer({ sampleRate, numberOfChannels, length })
 
   for (let channel = 0; channel < numberOfChannels; channel++) {
     const output = result.getChannelData(channel)
-    output.set(track.buffer.getChannelData(channel).subarray(0, audibleLength))
+    const samples = track.buffer.getChannelData(channel)
+    for (let offset = 0; offset < audibleLength; offset += samples.length) {
+      output.set(samples.subarray(0, audibleLength - offset), offset)
+    }
     for (let sample = 0; sample < fadeLength; sample++) {
       output[audibleLength - sample - 1] *= sample / fadeSpan
     }

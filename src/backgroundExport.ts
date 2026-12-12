@@ -39,7 +39,9 @@ export function useSavedBackgroundExport() {
   return useSyncExternalStore(subscribeToSavedExport, savedJobId)
 }
 
-function exportForm(scenes: Scene[], look: Look, effect: MotionEffect, music?: File) {
+type SoundtrackUpload = { source: File; loop: boolean }
+
+function exportForm(scenes: Scene[], look: Look, effect: MotionEffect, music?: SoundtrackUpload) {
   const form = new FormData()
   const memories = scenes.map(({ media, prompt, caption }, index) => {
     if (!media) return { prompt, caption }
@@ -48,8 +50,8 @@ function exportForm(scenes: Scene[], look: Look, effect: MotionEffect, music?: F
     form.append(part, media.src)
     return { prompt, caption, media: { kind: media.kind, part } }
   })
-  if (music) form.append('soundtrack', music)
-  form.append('spec', JSON.stringify({ scenes: memories, look, effect, music: music ? 'soundtrack' : undefined }))
+  if (music) form.append('soundtrack', music.source)
+  form.append('spec', JSON.stringify({ scenes: memories, look, effect, music: music ? 'soundtrack' : undefined, loopMusic: music?.loop }))
   return form
 }
 
@@ -127,7 +129,7 @@ export function useBackgroundExport() {
     }
   }, [id])
 
-  async function start(scenes: Scene[], look: Look, effect: MotionEffect, music?: File) {
+  async function start(scenes: Scene[], look: Look, effect: MotionEffect, music?: SoundtrackUpload) {
     if (upload.current) return
     const controller = new AbortController()
     upload.current = controller
