@@ -39,6 +39,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   justify-content: space-between;
 }
 
+.site-shell:has(.recap-reveal) > .site-header { display: none; }
+
 .wordmark {
   display: inline-flex;
   align-items: center;

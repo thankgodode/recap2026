@@ -6,6 +6,7 @@ import { applyStoryTemplate, initialMemories, memoryHasContent, memoryIdea, PROM
 import type { Memory } from './memories'
 import { MemoriesBoard } from './MemoriesBoard'
 import type { MusicTrack } from './music'
+import { Reveal } from './Reveal'
 import { Review } from './Review'
 import { MAX_CLIP_DURATION } from './video'
 import type { Look, MotionEffect, Scene } from './video'
@@ -16,15 +17,16 @@ type Media = NonNullable<Scene['media']>
 
 export type EditorLocation =
   | { view: 'memory'; index: number; fromMemories?: boolean }
-  | { view: 'memories' | 'review' }
+  | { view: 'memories' | 'reveal' | 'review' }
 
 type EditorProps = {
   location: EditorLocation
   example: boolean
   onNavigate: (location: EditorLocation) => void
+  onMakeRecap?: () => void
 }
 
-export default function Editor({ location, example, onNavigate }: EditorProps) {
+export default function Editor({ location, example, onNavigate, onMakeRecap }: EditorProps) {
   const form = useForm({ defaultValues: { scenes: initialMemories(example) } })
   const scenes = useStore(form.store, (state) => state.values.scenes)
   const [error, setError] = useState('')
@@ -41,12 +43,20 @@ export default function Editor({ location, example, onNavigate }: EditorProps) {
   const step = location.view === 'memory' ? Math.max(0, Math.min(location.index, scenes.length - 1)) : 0
   const fromMemories = location.view === 'memory' && location.fromMemories
   const active: Memory | undefined = scenes[step]
-  const view = location.view === 'memory' && !active ? 'memories' : location.view
   const choices = active?.starter === undefined ? undefined : PROMPTS[active.starter]
   const prompt = choices?.find((item) => item.title === active?.prompt) ?? choices?.[0]
   const idea = active && memoryIdea(active)
   const reviewScenes = useMemo(() => scenes.filter(memoryHasContent), [scenes])
+  const hasMemories = reviewScenes.length > 0
+  const lastMemory = step === scenes.length - 1
+  const continueLabel = lastMemory && !hasMemories
+    ? 'Go to memories'
+    : lastMemory || (active && memoryHasContent(active)) ? 'Add another memory' : 'Skip prompt'
+  const view = (location.view === 'memory' && !active) || (location.view === 'reveal' && !hasMemories)
+    ? 'memories'
+    : location.view
   const showMemories = () => onNavigate({ view: 'memories' })
+  const showReveal = () => onNavigate({ view: 'reveal' })
   const showReview = () => onNavigate({ view: 'review' })
 
   useEffect(() => {
@@ -72,6 +82,12 @@ export default function Editor({ location, example, onNavigate }: EditorProps) {
     const memory: Memory = { id: `custom-${nextCustomMemory.current++}`, prompt, caption: '' }
     form.setFieldValue('scenes', (previous) => [...previous, memory])
     editMemory(index, true)
+  }
+
+  function continueGuidedMemory() {
+    if (!lastMemory) editMemory(step + 1)
+    else if (hasMemories) addCustomMemory()
+    else showMemories()
   }
 
   function moveMemory(index: number, direction: -1 | 1) {
@@ -144,6 +160,10 @@ export default function Editor({ location, example, onNavigate }: EditorProps) {
     void useFile(event.dataTransfer.files[0])
   }
 
+  if (view === 'reveal') {
+    return <Reveal memories={reviewScenes} look={look} onClose={showMemories} onReview={showReview} onMakeRecap={onMakeRecap} />
+  }
+
   return (
     <main className="workshop">
       <nav className="workshop-nav" aria-label="Recap progress">
@@ -179,7 +199,7 @@ export default function Editor({ location, example, onNavigate }: EditorProps) {
           memories={scenes}
           heading={heading}
           readyCount={reviewScenes.length}
-          onPreview={showReview}
+          onReveal={showReveal}
           onAdd={addCustomMemory}
           onApplyStory={() => form.setFieldValue('scenes', applyStoryTemplate)}
           onEdit={(index) => editMemory(index, true)}
@@ -189,9 +209,12 @@ export default function Editor({ location, example, onNavigate }: EditorProps) {
       ) : (
         <div className="workshop-grid workshop-enter" key={active.id}>
           <section className="memory-form" aria-labelledby="memory-heading">
-            <div className="workshop-overline"><span /> Memory {step + 1} of {scenes.length}</div>
+            <div className="workshop-overline"><span /> Memory {step + 1}{fromMemories && ` of ${scenes.length}`}</div>
             <h1 id="memory-heading" className="workshop-heading" ref={heading} tabIndex={-1}>{prompt?.title ?? idea?.title ?? 'Make it yours.'}</h1>
-            <p className="workshop-copy">{prompt?.hint ?? idea?.hint ?? 'Give this moment a title, tell its story, or add something from your camera roll.'}</p>
+            <p className="workshop-copy">
+              {prompt?.hint ?? idea?.hint ?? 'Give this moment a title, tell its story, or add something from your camera roll.'}
+              {!fromMemories && step === 0 && ' One photo or caption is enough.'}
+            </p>
             {prompt ? (
               <button type="button" className="text-button swap-button" onClick={swapPrompt}><Shuffle size={16} aria-hidden="true" /> Swap prompt</button>
             ) : (
@@ -259,12 +282,13 @@ export default function Editor({ location, example, onNavigate }: EditorProps) {
             <div className="step-actions">
               {fromMemories ? (
                 <button type="button" className="button button--primary" disabled={checking} onClick={showMemories}>Done</button>
-              ) : step === scenes.length - 1 ? (
-                <button type="button" className="button button--primary" disabled={checking} onClick={showReview}>Create preview</button>
               ) : (
-                <button type="button" className="button button--primary" disabled={checking} onClick={() => editMemory(step + 1)}>
-                  {memoryHasContent(active) ? 'Continue' : 'Skip prompt'}
-                </button>
+                <>
+                  {hasMemories && <button type="button" className="button button--primary" disabled={checking} onClick={showReveal}>Reveal my 2026</button>}
+                  <button type="button" className={hasMemories ? 'text-button' : 'button button--primary'} disabled={checking} onClick={continueGuidedMemory}>
+                    {continueLabel}
+                  </button>
+                </>
               )}
               {step > 0 && !fromMemories && <button type="button" className="text-button" disabled={checking} onClick={() => editMemory(step - 1)}>Back</button>}
             </div>

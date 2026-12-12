@@ -15,10 +15,11 @@ Open the local address printed by Vite. To type-check and assemble a static prod
 
 ## Make a recap
 
-1. Choose **Start my recap**, or open **Try an example** to see the review screen immediately.
+1. Choose **Start my recap**, or open **Try an example** to tap through a demo and choose **Make my recap** when you reach its cover.
 2. Open **Memories** and choose **Use this story** to start with a chapter title, a quiet win, a screenshot with a story, and a note to 2027. You can also add your own memories and reorder the lineup. Use **Fit screenshot** to show a whole image or **Play clip** to check the video segment that will be used.
-3. Create the preview and choose a color look and an effect. **Slow zoom** adds movement to photos, and **Light leak** adds a soft glow. Photos and clips fill the vertical frame with text overlaid. Optionally select **Add music** to pick an MP3, M4A, or WAV under 30 MB. The soundtrack follows the recap’s duration and fades out. Use **Play with sound** if the browser needs another tap.
-4. After the export finishes, tap **Share video** to send the MP4 to your phone’s share menu. Choose WhatsApp or X if it appears, then finish posting in that app. If the share menu or a destination is unavailable, choose **Download MP4** and attach it from WhatsApp’s Updates tab or in the X post composer.
+3. After your first photo or caption, choose **Reveal my 2026** to see it right away or **Add another memory** to keep going. You can also start the reveal from **Memories**. Tap through your filled memories, then choose one for a portrait cover. **Share cover** uses the phone’s share menu on supported browsers. You can also download the cover as a PNG.
+4. Open **Review** to choose a color look and an effect. **Slow zoom** adds movement to photos, and **Light leak** adds a soft glow. Photos and clips fill the vertical frame with text overlaid. Optionally select **Add music** to pick an MP3, M4A, or WAV under 30 MB. The soundtrack follows the recap’s duration and fades out. Use **Play with sound** if the browser needs another tap.
+5. After the export finishes, tap **Share video** to send the MP4 to your phone’s share menu. Choose WhatsApp or X if it appears, then finish posting in that app. If the share menu or a destination is unavailable, choose **Download MP4** and attach it from WhatsApp’s Updates tab or in the X post composer.
 
 ## Background export
 
@@ -46,6 +47,7 @@ The prototype uses up to the first 30 seconds of one uploaded clip. A recap with
 - `src/memories.ts` defines prompt choices, visual presets, and the example.
 - `src/Editor.tsx` handles memory inputs with TanStack Form. TanStack Router handles navigation and browser history.
 - `src/MemoriesBoard.tsx` shows the memory lineup and prompt ideas.
+- `src/Reveal.tsx` presents the tap-through story and the cover made by `src/recapCover.ts`.
 - `src/Review.tsx` handles preview, generation progress, and saving or sharing the result.
 - `src/video.ts` renders frames to Canvas and encodes the MP4 locally. The review and export use the same renderer.
 - `server/serve.mjs` runs the local background export host.

@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import { ArrowDown, ArrowUp, BookImage, Camera, Check, Film, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookImage, Camera, Check, Play, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { MEMORY_IDEAS, memoryHasContent, memoryIdea, useMemoryMediaUrl } from './memories'
 import type { Memory } from './memories'
 import './memories.css'
@@ -8,7 +8,7 @@ type MemoriesBoardProps = {
   memories: Memory[]
   heading: RefObject<HTMLHeadingElement | null>
   readyCount: number
-  onPreview: () => void
+  onReveal: () => void
   onAdd: (title?: string) => void
   onApplyStory: () => void
   onEdit: (index: number) => void
@@ -18,7 +18,7 @@ type MemoriesBoardProps = {
 
 const mediaLabels = { image: 'Photo memory', screenshot: 'Screenshot', video: 'Video clip' }
 
-export function MemoriesBoard({ memories, heading, readyCount, onPreview, onAdd, onApplyStory, onEdit, onMove, onRemove }: MemoriesBoardProps) {
+export function MemoriesBoard({ memories, heading, readyCount, onReveal, onAdd, onApplyStory, onEdit, onMove, onRemove }: MemoriesBoardProps) {
   const storyApplied = memories.some((memory) => memory.story)
 
   return (
@@ -29,8 +29,8 @@ export function MemoriesBoard({ memories, heading, readyCount, onPreview, onAdd,
           <h1 id="memories-heading" className="workshop-heading" ref={heading} tabIndex={-1}>Your memories.</h1>
           <p className="workshop-copy">Tell your year in the order you want. Start with a prompt or make a memory of your own.</p>
         </div>
-        <button type="button" className="button button--primary" disabled={!readyCount} onClick={onPreview}>
-          <Film size={18} aria-hidden="true" /> Create preview
+        <button type="button" className="button button--primary" disabled={!readyCount} onClick={onReveal}>
+          <Play size={17} aria-hidden="true" /> Reveal my 2026
         </button>
       </header>
 

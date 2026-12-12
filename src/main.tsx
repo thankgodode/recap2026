@@ -34,7 +34,7 @@ const editorRoute = createRoute({
     return {
       step: typeof step === 'number' && Number.isSafeInteger(step) && step >= 0 ? step : undefined,
       example: search.example === true || undefined,
-      view: view === 'memory' || view === 'memories' || view === 'review' ? view : undefined,
+      view: view === 'memory' || view === 'memories' || view === 'reveal' || view === 'review' ? view : undefined,
       from: search.from === 'memories' ? 'memories' : undefined,
     }
   },
@@ -78,7 +78,7 @@ function LandingPage() {
   return (
     <Home
       onStart={() => void navigate({ to: '/create', search: {} })}
-      onDemo={() => void navigate({ to: '/create', search: { step: 3, example: true } })}
+      onDemo={() => void navigate({ to: '/create', search: { view: 'reveal', example: true } })}
     />
   )
 }
@@ -96,7 +96,7 @@ function EditorPage() {
     if (next.view === 'memory') {
       void navigate({ search: { ...search, view: 'memory', step: next.index || undefined, from: next.fromMemories ? 'memories' : undefined } })
     } else {
-      void navigate({ search: { ...search, view: next.view } })
+      void navigate({ search: { ...search, view: next.view }, replace: currentView === 'reveal' && next.view === 'memories' })
     }
   }
 
@@ -106,6 +106,7 @@ function EditorPage() {
       location={location}
       example={example}
       onNavigate={navigateEditor}
+      onMakeRecap={example ? () => void navigate({ search: {} }) : undefined}
     />
   )
 }
