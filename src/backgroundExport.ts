@@ -56,7 +56,7 @@ function exportForm(scenes: Scene[], look: Look, effect: MotionEffect, music?: S
 }
 
 export function useBackgroundExport() {
-  const [available, setAvailable] = useState(false)
+  const [available, setAvailable] = useState<boolean>()
   const [id, setId] = useState(savedJobId)
   const [job, setJob] = useState<Job>()
   const [uploading, setUploading] = useState(false)
@@ -73,7 +73,9 @@ export function useBackgroundExport() {
       .then((status) => {
         if (!controller.signal.aborted) setAvailable(status?.available === true)
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (!controller.signal.aborted) setAvailable(false)
+      })
     return () => {
       controller.abort()
       upload.current?.abort()
@@ -130,7 +132,7 @@ export function useBackgroundExport() {
   }, [id])
 
   async function start(scenes: Scene[], look: Look, effect: MotionEffect, music?: SoundtrackUpload) {
-    if (upload.current) return
+    if (!available || upload.current || tracking.current) return
     const controller = new AbortController()
     upload.current = controller
     setUploading(true)

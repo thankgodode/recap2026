@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
-import { Blend, Film, LoaderCircle, Monitor, Pause, Play, Scaling, SlidersHorizontal, Sparkles, Sun, Volume2 } from 'lucide-react'
+import { Blend, Download, Film, LoaderCircle, Monitor, Pause, Play, Scaling, SlidersHorizontal, Sparkles, Sun, Volume2 } from 'lucide-react'
 import { useBackgroundExport } from './backgroundExport'
-import { ExportActions, recapFilename } from './ExportActions'
 import { LOOKS } from './memories'
 import { prepareMusic, soundtrackForDuration } from './music'
 import type { MusicTrack, SoundtrackChoice } from './music'
 import { SOUNDTRACKS } from './musicLibrary'
 import { SoundtrackPicker } from './SoundtrackPicker'
-import { HEIGHT, WIDTH, exportRecap, prepareRecap } from './video'
+import { HEIGHT, WIDTH, prepareRecap } from './video'
 import type { Look, MotionEffect, PreparedRecap, Scene } from './video'
 
 type ReviewProps = {
@@ -30,27 +29,15 @@ const effects = [
   { value: 'light-leak', label: 'Light leak', Icon: Sun },
 ] as const
 
-const exportMessages = {
-  working: 'Creating MP4…',
-  paused: 'Export paused. Return to this tab to continue.',
-  recovering: 'Recovering your export…',
-}
-
 export function Review({ scenes, heading, example, musicChoice, onMusicChange, look, onLookChange, effect, onEffectChange, onEdit }: ReviewProps) {
   const [prepared, setPrepared] = useState<PreparedRecap>()
   const [prepareError, setPrepareError] = useState('')
-  const [actionError, setActionError] = useState('')
-  const [progress, setProgress] = useState<number>()
-  const [exportStage, setExportStage] = useState<keyof typeof exportMessages>('working')
-  const [file, setFile] = useState<File>()
-  const [downloadUrl, setDownloadUrl] = useState('')
   const [musicError, setMusicError] = useState('')
   const [readingMusic, setReadingMusic] = useState(false)
   const [extendingMusic, setExtendingMusic] = useState(false)
   const [auditionMusic, setAuditionMusic] = useState<MusicTrack>()
   const [libraryLoad, setLibraryLoad] = useState<{ choice: SoundtrackChoice; track?: MusicTrack; error?: string }>()
   const [previewPause, setPreviewPause] = useState(0)
-  const activeExport = useRef<AbortController | null>(null)
   const activeMusic = useRef<AbortController | null>(null)
   const musicInput = useRef<HTMLInputElement>(null)
   const audioContext = useRef<AudioContext | null>(null)
@@ -62,7 +49,7 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
   const music = musicChoice.kind === 'upload' ? musicChoice.track : libraryResult?.track
   const loopMusic = Boolean(library)
   const preparingMusic = readingMusic || extendingMusic || loadingLibrary
-  const musicBlocked = preparingMusic || Boolean(libraryResult?.error)
+  const musicBlocked = preparingMusic || (musicChoice.kind !== 'none' && !music)
   const soundtrack = useMemo(() => music && prepared ? soundtrackForDuration(music, prepared.duration, loopMusic) : undefined, [music, prepared, loopMusic])
 
   useEffect(() => {
@@ -102,18 +89,9 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
     })
     return () => {
       controller.abort()
-      activeExport.current?.abort()
-      activeExport.current = null
       instance?.dispose()
     }
   }, [scenes])
-
-  useEffect(() => {
-    if (!file) return
-    const url = URL.createObjectURL(file)
-    setDownloadUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [file])
 
   useEffect(() => () => {
     activeMusic.current?.abort()
@@ -139,17 +117,10 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
     return () => controller.abort()
   }, [music, musicChoice.kind, prepared, onMusicChange])
 
-  function clearExport() {
-    setFile(undefined)
-    setDownloadUrl('')
-    setActionError('')
-  }
-
   function changeSoundtrack(choice: SoundtrackChoice) {
     setAuditionMusic(undefined)
     setMusicError('')
     onMusicChange(choice)
-    clearExport()
   }
 
   function chooseMusic() {
@@ -164,7 +135,7 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
   }
 
   async function addMusic(source?: File) {
-    if (!source || activeMusic.current || activeExport.current) return
+    if (!source || activeMusic.current || background.uploading) return
     const controller = new AbortController()
     activeMusic.current = controller
     setMusicError('')
@@ -174,7 +145,6 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
       if (!controller.signal.aborted) {
         setAuditionMusic(track)
         onMusicChange({ kind: 'upload', track })
-        clearExport()
       }
     } catch (error) {
       if (!controller.signal.aborted) setMusicError(message(error, 'We couldn’t open this music file.'))
@@ -184,37 +154,8 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
     }
   }
 
-  async function renderVideo() {
-    if (!prepared || activeExport.current || musicBlocked || background.uploading) return
-    const controller = new AbortController()
-    activeExport.current = controller
-    setActionError('')
-    setExportStage('working')
-    setProgress(0)
-    try {
-      const result = await exportRecap(prepared, look, {
-        signal: controller.signal,
-        music: soundtrack,
-        effect,
-        onStage: (stage) => { if (!controller.signal.aborted) setExportStage(stage) },
-        onProgress: (amount) => { if (!controller.signal.aborted) setProgress(amount) },
-      })
-      if (!controller.signal.aborted) setFile(new File([result], recapFilename, { type: 'video/mp4' }))
-    } catch (error) {
-      if (!controller.signal.aborted) setActionError(message(error, 'Export failed. Try again.'))
-    } finally {
-      if (activeExport.current === controller) {
-        activeExport.current = null
-        setProgress(undefined)
-      }
-    }
-  }
-
-  const exporting = progress !== undefined
-  const exportButtonLabel = exportStage === 'paused' ? 'Export paused' : 'Exporting…'
-  const hasDownload = file && downloadUrl && !readingMusic
-  const showBackground = (background.available && scenes.length > 0) ||
-    background.running || background.uploading || background.job || background.error
+  const canStart = scenes.length > 0 && !background.running && !background.uploading && !background.job
+  const showBackground = scenes.length > 0 || background.running || background.uploading || background.job || background.error
 
   return (
     <div className={`workshop-grid workshop-enter review-grid${scenes.length ? ' review-grid--populated' : ''}`}>
@@ -232,12 +173,8 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
                   type="button"
                   className={`look-button look-button--${value}`}
                   aria-pressed={look === value}
-                  disabled={exporting}
-                  onClick={() => {
-                    if (value === look) return
-                    onLookChange(value)
-                    clearExport()
-                  }}
+                  disabled={background.uploading}
+                  onClick={() => onLookChange(value)}
                 ><span className="look-swatch" aria-hidden="true" />{label}</button>
               ))}
             </div>
@@ -249,12 +186,8 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
                   type="button"
                   className={`look-button effect-button effect-button--${value}`}
                   aria-pressed={effect === value}
-                  disabled={exporting}
-                  onClick={() => {
-                    if (value === effect) return
-                    onEffectChange(value)
-                    clearExport()
-                  }}
+                  disabled={background.uploading}
+                  onClick={() => onEffectChange(value)}
                 >
                   <Icon size={16} aria-hidden="true" />
                   {label}
@@ -278,7 +211,7 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
                 selectedId={library?.id}
                 name={library?.name ?? music?.name ?? 'No music'}
                 busy={preparingMusic}
-                disabled={exporting || readingMusic || extendingMusic || background.uploading}
+                disabled={readingMusic || extendingMusic || background.uploading}
                 onSelect={(id) => changeSoundtrack({ kind: 'library', id })}
                 onUpload={chooseMusic}
                 onNone={() => changeSoundtrack({ kind: 'none' })}
@@ -288,27 +221,7 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
             </div>
           </>
         )}
-        {(prepareError || actionError) && <p className="inline-error" role="alert">{prepareError || actionError}</p>}
-        {exporting && (
-          <div className="export-progress">
-            <progress value={progress} max={1} aria-label="MP4 export progress" />
-            <span><span role="status">{exportMessages[exportStage]}</span> {Math.round(progress * 100)}%</span>
-          </div>
-        )}
-        {hasDownload && <div className="device-export-result"><ExportActions key={downloadUrl} href={downloadUrl} file={file} /></div>}
-        <div className="step-actions review-actions">
-          {!hasDownload && scenes.length > 0 && (
-            <button type="button" className="button button--primary" disabled={!prepared || exporting || musicBlocked || background.uploading} onClick={() => void renderVideo()}>
-              {exporting ? <LoaderCircle className="spinner" size={17} aria-hidden="true" /> : <Film size={18} aria-hidden="true" />}
-              {exporting ? exportButtonLabel : 'Export MP4'}
-            </button>
-          )}
-          {exporting ? (
-            <button type="button" className="text-button" onClick={() => activeExport.current?.abort()}>Cancel export</button>
-          ) : (
-            <button type="button" className={scenes.length ? 'text-button' : 'button button--primary'} disabled={background.uploading} onClick={onEdit}>{scenes.length ? 'Edit memories' : 'Add a memory'}</button>
-          )}
-        </div>
+        {prepareError && <p className="inline-error" role="alert">{prepareError}</p>}
         {!!showBackground && (
           <section className="background-export" aria-label="Background export">
             {background.uploading && <p role="status">Sending memories to the hosting computer…</p>}
@@ -324,7 +237,9 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
               <>
                 <p role="status">Your background export is ready.</p>
                 <div className="background-export-actions">
-                  <ExportActions key={background.downloadUrl} href={background.downloadUrl} downloadLabel="Download background MP4" />
+                  <a className="button button--primary" href={background.downloadUrl} download="my-2026-recap.mp4">
+                    <Download size={18} aria-hidden="true" /> Download background MP4
+                  </a>
                   <button type="button" className="text-button" onClick={background.dismiss}>Dismiss</button>
                 </div>
               </>
@@ -335,23 +250,36 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
                 <button type="button" className="text-button" onClick={background.dismiss}>Dismiss</button>
               </>
             )}
-            {background.available && !!scenes.length && !background.running && !background.uploading && !background.job && (
-              <>
-                <button type="button" className="button button--secondary" disabled={!prepared || exporting || musicBlocked} onClick={() => void background.start(scenes, look, effect, music && { source: music.source, loop: loopMusic })}>
-                  <Monitor size={18} aria-hidden="true" /> Export in background
-                </button>
-                <p>Sends these memories to the computer hosting the app.</p>
-              </>
+            {!!scenes.length && (
+              <div className="background-export-actions">
+                {canStart && (
+                  <button type="button" className="button button--primary" disabled={background.available !== true || musicBlocked} onClick={() => void background.start(scenes, look, effect, music && { source: music.source, loop: loopMusic })}>
+                    <Monitor size={18} aria-hidden="true" /> Export in background
+                  </button>
+                )}
+                <button type="button" className="text-button" disabled={background.uploading} onClick={onEdit}>Edit memories</button>
+              </div>
+            )}
+            {canStart && (
+              <p role={background.available === true ? undefined : 'status'}>
+                {background.available === true ? 'Sends these memories to the computer hosting the app.' :
+                  background.available === false ? 'The background export host is unavailable.' : 'Checking the background export host…'}
+              </p>
             )}
             {background.error && <p className="inline-error" role="alert">{background.error}</p>}
           </section>
+        )}
+        {!scenes.length && (
+          <div className="step-actions review-actions">
+            <button type="button" className="button button--primary" onClick={onEdit}>Add a memory</button>
+          </div>
         )}
       </section>
       <aside className="preview-column" aria-label="Recap video preview">
         <div className="editor-preview editor-preview--review">
           <div className="preview-shell">
             {prepared ? (
-              <PreviewPlayer recap={prepared} look={look} effect={effect} music={soundtrack} audition={music !== undefined && music === auditionMusic} getAudioContext={getAudioContext} exporting={exporting} loadingMusic={preparingMusic} pauseRequest={previewPause} />
+              <PreviewPlayer recap={prepared} look={look} effect={effect} music={soundtrack} audition={music !== undefined && music === auditionMusic} getAudioContext={getAudioContext} loadingMusic={preparingMusic} pauseRequest={previewPause} />
             ) : (
               <div className="review-placeholder" role="status">
                 {scenes.length && !prepareError ? <LoaderCircle className="spinner" aria-hidden="true" /> : <Film aria-hidden="true" />}
@@ -375,7 +303,6 @@ type PreviewProps = {
   music?: AudioBuffer
   audition: boolean
   getAudioContext: () => AudioContext
-  exporting: boolean
   loadingMusic: boolean
   pauseRequest: number
 }
@@ -383,7 +310,7 @@ type PreviewProps = {
 const PREVIEW_FPS = 30
 const PLAYHEAD_UPDATE_INTERVAL = 100
 
-function PreviewPlayer({ recap, look, effect, music, audition, getAudioContext, exporting, loadingMusic, pauseRequest }: PreviewProps) {
+function PreviewPlayer({ recap, look, effect, music, audition, getAudioContext, loadingMusic, pauseRequest }: PreviewProps) {
   const { duration } = recap
   const canvas = useRef<HTMLCanvasElement>(null)
   const sound = useRef<AudioBufferSourceNode | null>(null)
@@ -446,7 +373,7 @@ function PreviewPlayer({ recap, look, effect, music, audition, getAudioContext, 
 
   useEffect(() => {
     const surface = canvas.current
-    if (!surface || exporting || !visible) return
+    if (!surface || !visible) return
     let cancelled = false
     let id = 0
     let lastFrame = -1
@@ -492,7 +419,7 @@ function PreviewPlayer({ recap, look, effect, music, audition, getAudioContext, 
       cancelled = true
       cancelAnimationFrame(id)
     }
-  }, [recap, look, effect, pausedTime, playback, stopSound, updatePlayback, duration, exporting, visible])
+  }, [recap, look, effect, pausedTime, playback, stopSound, updatePlayback, duration, visible])
 
   useEffect(() => {
     const surface = canvas.current
@@ -512,11 +439,11 @@ function PreviewPlayer({ recap, look, effect, music, audition, getAudioContext, 
       if (!inForeground) releasePreview()
     }
 
-    if (exporting || previousPauseRequest.current !== pauseRequest) releasePreview()
+    if (previousPauseRequest.current !== pauseRequest) releasePreview()
     previousPauseRequest.current = pauseRequest
     document.addEventListener('visibilitychange', onVisibilityChange)
     return () => document.removeEventListener('visibilitychange', onVisibilityChange)
-  }, [recap, duration, exporting, pauseRequest, stopSound, updatePlayback])
+  }, [recap, duration, pauseRequest, stopSound, updatePlayback])
 
   useEffect(() => {
     const surface = canvas.current
@@ -530,7 +457,7 @@ function PreviewPlayer({ recap, look, effect, music, audition, getAudioContext, 
   }
 
   async function togglePlayback() {
-    if (exporting || loadingMusic) return
+    if (loadingMusic) return
     if (playback) {
       pausePlayback(previewTime(playback, duration))
       return
@@ -556,15 +483,15 @@ function PreviewPlayer({ recap, look, effect, music, audition, getAudioContext, 
   return (
     <div className="recap-player">
       <canvas ref={canvas} width={WIDTH / 2} height={HEIGHT / 2} aria-label="Preview of your recap video" />
-      {music && !playback && !exporting && !loadingMusic && (
+      {music && !playback && !loadingMusic && (
         <button className="button button--compact preview-sound-play" type="button" onClick={() => void togglePlayback()}>
           <Volume2 size={17} aria-hidden="true" /> Play with sound
         </button>
       )}
       {error && <div className="preview-error" role="alert">{error}</div>}
       <div className="player-controls">
-        <button type="button" className="player-toggle" disabled={exporting || loadingMusic} aria-label={playback ? 'Pause preview' : 'Play preview'} onClick={() => void togglePlayback()}>{playback ? <Pause size={17} fill="currentColor" aria-hidden="true" /> : <Play size={17} fill="currentColor" aria-hidden="true" />}</button>
-        <input type="range" min={0} max={duration} step={1 / PREVIEW_FPS} value={time} disabled={exporting} aria-label="Video position" onChange={(event) => pausePlayback(Number(event.target.value))} />
+        <button type="button" className="player-toggle" disabled={loadingMusic} aria-label={playback ? 'Pause preview' : 'Play preview'} onClick={() => void togglePlayback()}>{playback ? <Pause size={17} fill="currentColor" aria-hidden="true" /> : <Play size={17} fill="currentColor" aria-hidden="true" />}</button>
+        <input type="range" min={0} max={duration} step={1 / PREVIEW_FPS} value={time} aria-label="Video position" onChange={(event) => pausePlayback(Number(event.target.value))} />
         <span>0:{String(Math.floor(time)).padStart(2, '0')}</span>
       </div>
     </div>

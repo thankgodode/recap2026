@@ -256,14 +256,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .effect-button--light-leak svg { color: #f7b481; }
 .music-settings { margin-top: 15px; max-width: 410px; }
 .review-actions { margin-top: 24px; }
-.device-export-result { margin-top: 24px; }
-.device-export-result + .review-actions { margin-top: 6px; }
-.export-result { display: grid; gap: 7px; }
-.export-result-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.export-result .share-help { color: var(--muted); font-size: .87rem; line-height: 1.5; margin: 0; }
-.export-progress { margin-top: 16px; display: grid; gap: 5px; max-width: 345px; color: var(--muted); font-size: .82rem; }
-.export-progress progress { width: 100%; height: 9px; accent-color: var(--accent); }
-.background-export { display: grid; justify-items: start; gap: 7px; margin-top: 16px; }
+.background-export { display: grid; justify-items: start; gap: 7px; margin-top: 24px; }
 .background-export p { margin: 0; color: var(--muted); font-size: .87rem; line-height: 1.5; }
 .background-export [role='status'] { color: var(--paper); }
 .background-export .inline-error { color: #ffb7a9; }
@@ -303,7 +296,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 .player-toggle { display: grid; place-items: center; flex: none; width: 40px; height: 37px; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
 .player-toggle:hover { background: #ffffff19; }
-.player-toggle:disabled, .player-controls input:disabled { opacity: .5; cursor: default; }
+.player-toggle:disabled { opacity: .5; cursor: default; }
 .player-controls input { width: 100%; min-width: 0; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .preview-error { position: absolute; inset: auto 8% 53px; background: #15101bea; border: 1px solid var(--line); border-radius: 8px; padding: 14px; text-align: center; }
 .spinner { animation: turn 850ms linear infinite; }
@@ -333,11 +326,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .review-details .workshop-heading { margin-block: 0 -11px; }
   .review-details .workshop-copy { margin-top: -3px; }
   .review-grid--populated .preview-column { order: 1; }
-  .review-grid--populated .review-actions, .review-grid--populated .device-export-result { order: 2; }
   .review-grid--populated .background-export { order: 2; margin-top: 0; }
   .review-grid .editor-preview { width: min(76%, 240px); }
-  .review-details .look-label, .review-details .review-actions, .review-details .export-progress, .review-details .device-export-result { margin-top: 0; }
-  .review-details .device-export-result + .review-actions { margin-top: -17px; }
+  .review-details .look-label, .review-details .review-actions { margin-top: 0; }
   .review-details .look-options, .review-details .music-settings { margin-top: -13px; }
   .review-details .effect-label { margin-top: -7px; }
   .effect-button { padding-inline: 8px; gap: 5px; }
