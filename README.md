@@ -1,6 +1,6 @@
 # 2026 Recap
 
-Create a vertical year-in-review video from your own lineup of memories. Editing runs on the device. **Export in background** sends the selected media to the computer hosting the app.
+Create a vertical year-in-review video from your own lineup of memories. Editing runs on the device. **Export in background** sends the selected media to the video export server.
 
 ## Run locally
 
@@ -8,11 +8,33 @@ Use Node.js 24 and npm. Install Chrome or Chromium on the computer rendering the
 
 ```bash
 npm ci
-npm run build
+npm run build:backend
 npm run serve
 ```
 
-Open the local address printed by the server. The build output is in `dist/`. `npm run dev` provides an editing preview. Use `npm run serve` to test background video export.
+Open the local address printed by the server. The combined local preview and renderer build is in `dist-backend/`. `npm run dev` provides an editing preview. Run `npm test` to check the public API’s access rules and upload limit per client.
+
+## Separate frontend and API hosts
+
+Serve the static site at `https://hornbbil.xyz` and the export API at `https://api.hornbbil.xyz`. The browser sends uploads directly to the API.
+
+### Frontend on Vercel or a static host
+
+Set `VITE_EXPORT_API_ORIGIN=https://api.hornbbil.xyz` in the frontend host’s build environment. Use `npm run build` and publish `dist/`. The Vercel configuration handles direct visits to `/create`. On another static host, configure `/create` to serve `index.html`. The static build excludes the private renderer page.
+
+### Export API on Oracle
+
+On the VM, use Node.js 24 and install Chrome or Chromium for the VM’s architecture. Run these commands as a non-root user from a copy of the project.
+
+```bash
+npm ci
+npm run build:backend
+npm run serve -- --public-origin https://api.hornbbil.xyz --frontend-origin https://hornbbil.xyz
+```
+
+Caddy uses [deploy/Caddyfile](deploy/Caddyfile) to serve HTTPS on `api.hornbbil.xyz` and forward `/api/exports` to `127.0.0.1:5175`. The renderer listens at `127.0.0.1:5173`. Keep both Node ports private. When deploying, point `api.hornbbil.xyz` directly at the VM and allow public traffic on ports 80 and 443 so Caddy can obtain and renew the certificate. Keep the API’s DNS record unproxied if using Cloudflare DNS, so Caddy can see each client’s IP.
+
+The API allows the exact origin supplied as `--frontend-origin`. Set it to the actual frontend origin if testing with a Vercel preview domain. Caddy supplies the client IP from its connection. Each IP can start up to three uploads in ten minutes. The limit applies to new upload attempts. Status checks and downloads remain available during the limit.
 
 ## Make a recap
 
@@ -46,6 +68,6 @@ The prototype uses up to the first 30 seconds of one uploaded clip. A recap with
 - `src/Reveal.tsx` presents the tap-through story and the cover made by `src/recapCover.ts`.
 - `src/Review.tsx` handles preview, export progress, and downloading the result.
 - `src/video.ts` renders frames to Canvas. The review uses it to preview the video and the background renderer uses it to encode the MP4.
-- `server/serve.mjs` runs the local background export host.
+- `server/serve.mjs` runs the private renderer and the optional loopback API listener behind Caddy.
 
 The sample images in `public/demo/` were generated for this prototype.

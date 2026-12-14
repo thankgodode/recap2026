@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
+    "build:backend": "tsc --noEmit && vite build --mode backend",
     "preview": "vite preview --host 127.0.0.1",
     "serve": "node server/serve.mjs",
+    "test": "node --test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

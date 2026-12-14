@@ -224,7 +224,7 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
         {prepareError && <p className="inline-error" role="alert">{prepareError}</p>}
         {!!showBackground && (
           <section className="background-export" aria-label="Background export">
-            {background.uploading && <p role="status">Sending memories to the hosting computer…</p>}
+            {background.uploading && <p role="status">Sending memories to the video export server…</p>}
             {background.running && !background.uploading && (
               <>
                 <p role="status">{background.reconnecting ? 'Reconnecting to your export…' : background.job?.state === 'queued' ? 'Waiting to render…' : 'Rendering in the background…'}</p>
@@ -262,7 +262,7 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
             )}
             {canStart && (
               <p role={background.available === true ? undefined : 'status'}>
-                {background.available === true ? 'Sends these memories to the computer hosting the app.' :
+                {background.available === true ? 'Sends these memories to the video export server.' :
                   background.available === false ? 'The background export host is unavailable.' : 'Checking the background export host…'}
               </p>
             )}

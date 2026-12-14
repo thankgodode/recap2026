@@ -4,8 +4,10 @@ import type { Look, MotionEffect, Scene } from './video'
 type JobState = 'queued' | 'rendering' | 'ready' | 'failed' | 'cancelled'
 type Job = { id: string; state: JobState; progress: number; error?: string }
 
-const endpoint = '/api/exports'
-const storageKey = 'recap-background-export'
+const configuredOrigin = (import.meta.env.VITE_EXPORT_API_ORIGIN as string | undefined)?.trim()
+const exportOrigin = configuredOrigin ? new URL(configuredOrigin).origin : ''
+const endpoint = `${exportOrigin}/api/exports`
+const storageKey = exportOrigin ? `recap-background-export@${exportOrigin}` : 'recap-background-export'
 const jobChangeEvent = 'recap-background-export-change'
 
 function savedJobId() {

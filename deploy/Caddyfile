@@ -1,0 +1,12 @@
+api.hornbbil.xyz {
+	@exports path /api/exports /api/exports/*
+	handle @exports {
+		reverse_proxy 127.0.0.1:5175 {
+			header_up X-Recap-Client-IP {http.request.remote.host}
+		}
+	}
+
+	handle {
+		respond 404
+	}
+}

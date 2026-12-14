@@ -2,10 +2,12 @@ import { spawn } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
+import { isIP, isIPv4, SocketAddress } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { createExportRateLimiter } from './export-rate-limit.mjs';
 
 const MAX_UPLOAD_BYTES = 128 * 1024 * 1024;
 const MAX_RESULT_BYTES = 128 * 1024 * 1024;
@@ -15,6 +17,8 @@ const RESULT_LIFETIME = 60 * 60_000;
 const RENDER_TIMEOUT = 15 * 60_000;
 const TOKEN = /^[a-f0-9]{48}$/;
 const PART = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
+const PUBLIC_EXPORT_PATH = /^\/api\/exports(?:\/([a-f0-9]{48})(?:\/(download))?)?\/?$/;
+const PUBLIC_EXPORT_METHODS = ['GET', 'POST', 'DELETE'];
 const demoPaths = new Set(['/demo/dusk-drive.webp', '/demo/kitchen-coffee.webp', '/demo/friends-table.webp']);
 
 class RequestError extends Error {
@@ -132,9 +136,44 @@ function jobStatus({ id, state, progress, error }) {
   return { id, state, progress, error };
 }
 
-export function createBackgroundExportHost({ renderOrigin, allowedOrigins }) {
+function proxyClientIp(header) {
+  if (typeof header !== 'string' || header.includes('%')) return undefined;
+  const family = isIP(header);
+  if (family === 4) return header;
+  if (family !== 6) return undefined;
+  const { address } = new SocketAddress({ address: header, family: 'ipv6' });
+  const mapped = address.startsWith('::ffff:') ? address.slice(7) : '';
+  return isIPv4(mapped) ? mapped : address;
+}
+
+function setExportHeaders(response, proxied) {
+  response.setHeader('Cache-Control', 'no-store');
+  if (!proxied) response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  response.setHeader('Referrer-Policy', 'no-referrer');
+}
+
+function answerPreflight(request, response) {
+  const method = request.headers['access-control-request-method'];
+  const headers = request.headers['access-control-request-headers'];
+  if (!PUBLIC_EXPORT_METHODS.includes(method) || (headers !== undefined &&
+      (typeof headers !== 'string' || headers.split(',').some(header => header.trim().toLowerCase() !== 'content-type')))) {
+    throw new RequestError(403, 'That export request is not allowed.');
+  }
+  response.writeHead(204, {
+    'Access-Control-Allow-Methods': PUBLIC_EXPORT_METHODS.join(', '),
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '600',
+  });
+  response.end();
+}
+
+export function createBackgroundExportHost({ renderOrigin, allowedOrigins, publicOrigin, frontendOrigin = publicOrigin }) {
   const chrome = chromeExecutable();
   const origins = new Set(allowedOrigins.map(origin => new URL(origin).origin));
+  const publicHost = publicOrigin ? new URL(publicOrigin).host : undefined;
+  const approvedFrontend = frontendOrigin ? new URL(frontendOrigin).origin : undefined;
+  const publicRateLimit = createExportRateLimiter();
   const jobs = new Map();
   const renderers = new Map();
   let currentJob;
@@ -148,7 +187,10 @@ export function createBackgroundExportHost({ renderOrigin, allowedOrigins }) {
     }
   }
 
-  const expiryTimer = setInterval(forgetExpiredJobs, 60_000);
+  const expiryTimer = setInterval(() => {
+    forgetExpiredJobs();
+    publicRateLimit.prune();
+  }, 60_000);
   expiryTimer.unref();
 
   function signalBrowser(job, signal) {
@@ -240,7 +282,7 @@ export function createBackgroundExportHost({ renderOrigin, allowedOrigins }) {
     void launch(job);
   }
 
-  async function receiveJob(request, response) {
+  async function receiveJob(request, response, clientIp) {
     if (!chrome) throw new RequestError(503, 'The computer hosting the app needs Chrome for background export.');
     forgetExpiredJobs();
     const pending = [...jobs.values()].filter(job => job.state === 'queued' || job.state === 'rendering').length;
@@ -250,6 +292,16 @@ export function createBackgroundExportHost({ renderOrigin, allowedOrigins }) {
     const contentType = request.headers['content-type'];
     if (typeof contentType !== 'string' || !contentType.startsWith('multipart/form-data;')) {
       throw new RequestError(400, 'The export upload is missing its media form.');
+    }
+    if (clientIp) {
+      if (Number(request.headers['content-length']) > MAX_UPLOAD_BYTES) {
+        throw new RequestError(413, 'This export is too large for the background renderer.');
+      }
+      const retryAfter = publicRateLimit.consume(clientIp);
+      if (retryAfter) {
+        response.setHeader('Retry-After', String(retryAfter));
+        throw new RequestError(429, 'Export limit reached. Try again in a few minutes.');
+      }
     }
 
     readingUploads++;
@@ -273,11 +325,11 @@ export function createBackgroundExportHost({ renderOrigin, allowedOrigins }) {
     startNextJob();
   }
 
-  async function handleClient(request, response, segments) {
+  async function handleClient(request, response, segments, clientIp) {
     const [id, action, extra] = segments;
     const { method } = request;
     if (!id && method === 'GET') return sendJson(response, 200, { available: !!chrome && !closing });
-    if (!id && method === 'POST') return receiveJob(request, response);
+    if (!id && method === 'POST') return receiveJob(request, response, clientIp);
     if (!id || !TOKEN.test(id) || extra) throw new RequestError(404, 'Export not found.');
     const job = jobs.get(id);
     if (!job || job.expiresAt <= Date.now()) throw new RequestError(404, 'This background export is no longer available.');
@@ -347,10 +399,6 @@ export function createBackgroundExportHost({ renderOrigin, allowedOrigins }) {
   }
 
   async function handle(request, response) {
-    response.setHeader('Cache-Control', 'no-store');
-    response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-    response.setHeader('X-Content-Type-Options', 'nosniff');
-    response.setHeader('Referrer-Policy', 'no-referrer');
     const scheme = request.socket.encrypted ? 'https' : 'http';
     const authority = request.headers[':authority'] ?? request.headers.host;
     const requestOrigin = `${scheme}://${authority}`;
@@ -363,26 +411,62 @@ export function createBackgroundExportHost({ renderOrigin, allowedOrigins }) {
     return handleRenderer(request, response, segments.slice(2));
   }
 
+  async function handleProxy(request, response) {
+    const { method, url } = request;
+    const origin = request.headers.origin;
+    const isPreflight = method === 'OPTIONS';
+    response.setHeader('Vary', isPreflight ? 'Origin, Access-Control-Request-Method, Access-Control-Request-Headers' : 'Origin');
+    const trustedProxy = publicHost && request.headers.host === publicHost &&
+      (request.socket.remoteAddress === '127.0.0.1' || request.socket.remoteAddress === '::ffff:127.0.0.1');
+    const approved = trustedProxy && origin && origin === approvedFrontend;
+    if (approved) {
+      response.setHeader('Access-Control-Allow-Origin', approvedFrontend);
+      response.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Retry-After');
+    }
+
+    // Match the original request target before any URL normalization. This listener has no renderer routes.
+    const route = PUBLIC_EXPORT_PATH.exec(url?.split('?', 1)[0] ?? '');
+    if (!route) throw new RequestError(404, 'Export not found.');
+    const clientIp = trustedProxy && proxyClientIp(request.headers['x-recap-client-ip']);
+    if (!clientIp || ((origin !== undefined || method !== 'GET') && !approved)) {
+      throw new RequestError(403, 'Open the recap from its configured site.');
+    }
+    if (isPreflight) return answerPreflight(request, response);
+    return handleClient(request, response, route.slice(1), clientIp);
+  }
+
+  function respond(request, response, handler, proxied = false) {
+    setExportHeaders(response, proxied);
+    void handler(request, response).catch(error => {
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
+      const tooLarge = error instanceof RequestError && error.status === 413;
+      if (request.httpVersionMajor === 1 && (tooLarge || (proxied && !request.complete))) {
+        response.setHeader('Connection', 'close');
+      }
+      if (error instanceof RequestError) {
+        sendJson(response, error.status, { error: error.message });
+      } else {
+        sendJson(response, 500, { error: 'The background export service could not complete the request.' });
+      }
+      if (!request.complete) request.resume();
+    });
+  }
+
   return {
     middleware(request, response, next) {
       if (!/^\/api\/(exports|renderer)(?:[/?]|$)/.test(request.url ?? '')) return next();
-      void handle(request, response).catch(error => {
-        if (response.headersSent) {
-          response.destroy();
-          return;
-        }
-        if (error instanceof RequestError) {
-          if (error.status === 413 && request.httpVersionMajor === 1) response.setHeader('Connection', 'close');
-          sendJson(response, error.status, { error: error.message });
-        } else {
-          sendJson(response, 500, { error: 'The background export service could not complete the request.' });
-        }
-        if (!request.complete) request.resume();
-      });
+      respond(request, response, handle);
+    },
+    proxyHandler(request, response) {
+      respond(request, response, handleProxy, true);
     },
     close() {
       closing = true;
       clearInterval(expiryTimer);
+      publicRateLimit.clear();
       for (const job of jobs.values()) {
         finishJob(job, 'cancelled');
         stopBrowser(job);
