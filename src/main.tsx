@@ -66,7 +66,7 @@ function SiteLayout() {
           <Link to="/create" search={(current) => ({ view: 'review', example: current.example })} className="header-domain header-export">
             Background export
           </Link>
-        ) : <span className="header-domain">hornbbil.xyz</span>}
+        ) : <span className="header-domain">hornbil.xyz</span>}
       </header>
       <Outlet />
     </div>

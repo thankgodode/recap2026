@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import { createBackgroundExportHost } from '../server/background-export.mjs';
 import { createExportRateLimiter } from '../server/export-rate-limit.mjs';
 
-const frontendOrigin = 'https://hornbbil.xyz';
-const apiHost = 'api.hornbbil.xyz';
+const frontendOrigin = 'https://hornbil.xyz';
+const apiHost = 'api.hornbil.xyz';
 const publicOrigin = `https://${apiHost}`;
 const exportPath = '/api/exports';
 const unknownJob = `${exportPath}/${'a'.repeat(48)}`;

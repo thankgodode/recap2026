@@ -16,11 +16,11 @@ Open the local address printed by the server. The combined local preview and ren
 
 ## Separate frontend and API hosts
 
-Serve the static site at `https://hornbbil.xyz` and the export API at `https://api.hornbbil.xyz`. The browser sends uploads directly to the API.
+Serve the static site at `https://hornbil.xyz` and the export API at `https://api.hornbil.xyz`. The browser sends uploads directly to the API.
 
 ### Frontend on Vercel or a static host
 
-Set `VITE_EXPORT_API_ORIGIN=https://api.hornbbil.xyz` in the frontend host’s build environment. Use `npm run build` and publish `dist/`. The Vercel configuration handles direct visits to `/create`. On another static host, configure `/create` to serve `index.html`. The static build excludes the private renderer page.
+Set `VITE_EXPORT_API_ORIGIN=https://api.hornbil.xyz` in the frontend host’s build environment. Use `npm run build` and publish `dist/`. The Vercel configuration handles direct visits to `/create`. On another static host, configure `/create` to serve `index.html`. The static build excludes the private renderer page.
 
 ### Export API on Oracle
 
@@ -29,10 +29,10 @@ On the VM, use Node.js 24 and install Chrome or Chromium for the VM’s architec
 ```bash
 npm ci
 npm run build:backend
-npm run serve -- --public-origin https://api.hornbbil.xyz --frontend-origin https://hornbbil.xyz
+npm run serve -- --public-origin https://api.hornbil.xyz --frontend-origin https://hornbil.xyz
 ```
 
-Caddy uses [deploy/Caddyfile](deploy/Caddyfile) to serve HTTPS on `api.hornbbil.xyz` and forward `/api/exports` to `127.0.0.1:5175`. The renderer listens at `127.0.0.1:5173`. Keep both Node ports private. When deploying, point `api.hornbbil.xyz` directly at the VM and allow public traffic on ports 80 and 443 so Caddy can obtain and renew the certificate. Keep the API’s DNS record unproxied if using Cloudflare DNS, so Caddy can see each client’s IP.
+Caddy uses [deploy/Caddyfile](deploy/Caddyfile) to serve HTTPS on `api.hornbil.xyz` and forward `/api/exports` to `127.0.0.1:5175`. The renderer listens at `127.0.0.1:5173`. Keep both Node ports private. When deploying, point `api.hornbil.xyz` directly at the VM and allow public traffic on ports 80 and 443 so Caddy can obtain and renew the certificate. Keep the API’s DNS record unproxied if using Cloudflare DNS, so Caddy can see each client’s IP.
 
 The API allows the exact origin supplied as `--frontend-origin`. Set it to the actual frontend origin if testing with a Vercel preview domain. Caddy supplies the client IP from its connection. Each IP can start up to three uploads in ten minutes. The limit applies to new upload attempts. Status checks and downloads remain available during the limit.
 
