@@ -3,7 +3,7 @@ import type { DragEvent } from 'react'
 import { useForm, useStore } from '@tanstack/react-form'
 import { BookImage, Camera, Check, Film, ImagePlus, LockKeyhole, Pause, Play, ScanLine, Shuffle, Upload, X } from 'lucide-react'
 import { FramedPhoto } from './FramedPhoto'
-import { applyStoryTemplate, initialMemories, memoryHasContent, memoryIdea, PROMPTS, useMemoryMediaUrl } from './memories'
+import { applyStoryTemplate, initialMemories, memoryHasContent, memoryHeading, memoryIdea, PROMPTS, useMemoryMediaUrl } from './memories'
 import type { Memory } from './memories'
 import { MemoriesBoard } from './MemoriesBoard'
 import type { SoundtrackChoice } from './music'
@@ -48,8 +48,13 @@ export default function Editor({ location, example, onNavigate, onMakeRecap }: E
   const choices = active?.starter === undefined ? undefined : PROMPTS[active.starter]
   const prompt = choices?.find((item) => item.title === active?.prompt) ?? choices?.[0]
   const idea = active && memoryIdea(active)
-  const reviewScenes = useMemo(() => scenes.filter(memoryHasContent), [scenes])
-  const hasMemories = reviewScenes.length > 0
+  const readyMemories = useMemo(() => scenes.filter(memoryHasContent), [scenes])
+  const reviewScenes = useMemo(() => readyMemories.map((memory) => ({
+    prompt: memoryHeading(memory),
+    caption: memory.caption,
+    media: memory.media,
+  })), [readyMemories])
+  const hasMemories = readyMemories.length > 0
   const lastMemory = step === scenes.length - 1
   const continueLabel = lastMemory && !hasMemories
     ? 'Go to memories'
@@ -165,7 +170,7 @@ export default function Editor({ location, example, onNavigate, onMakeRecap }: E
   if (view === 'reveal') {
     const soundtrack = musicChoice.kind === 'upload' ? musicChoice.track.source :
       SOUNDTRACKS.find(({ id }) => musicChoice.kind === 'library' && id === musicChoice.id)?.src
-    return <Reveal memories={reviewScenes} look={look} soundtrack={soundtrack} loopSoundtrack={musicChoice.kind === 'library'} onClose={showMemories} onReview={showReview} onMakeRecap={onMakeRecap} />
+    return <Reveal memories={readyMemories} look={look} soundtrack={soundtrack} loopSoundtrack={musicChoice.kind === 'library'} onClose={showMemories} onReview={showReview} onMakeRecap={onMakeRecap} />
   }
 
   return (
@@ -202,7 +207,7 @@ export default function Editor({ location, example, onNavigate, onMakeRecap }: E
         <MemoriesBoard
           memories={scenes}
           heading={heading}
-          readyCount={reviewScenes.length}
+          readyCount={readyMemories.length}
           onReveal={showReveal}
           onAdd={addCustomMemory}
           onApplyStory={() => form.setFieldValue('scenes', applyStoryTemplate)}
@@ -338,9 +343,12 @@ function checkMedia(file: File, video: boolean, signal: AbortSignal) {
   })
 }
 
-function MemoryCard({ scene }: { scene: Scene }) {
+function MemoryCard({ scene }: { scene: Memory }) {
   const { media } = scene
   const url = useMemoryMediaUrl(media?.src)
+  const title = memoryHeading(scene)
+  const caption = scene.caption.trim()
+  const hasCaption = Boolean(caption && caption !== title)
 
   return (
     <div className="editor-preview editor-preview--inset">
@@ -351,7 +359,10 @@ function MemoryCard({ scene }: { scene: Scene }) {
             : <FramedPhoto key={url} src={url} kind={media.kind} />)}
           <div className="memory-card-top"><span>MY YEAR</span><span>2026</span></div>
           {!url && <Camera className="memory-card-camera" size={34} strokeWidth={1.15} aria-hidden="true" />}
-          <div className="memory-card-title">{scene.caption.trim() || scene.prompt.trim() || 'Your memory goes here.'}</div>
+          <div className="memory-card-copy">
+            {hasCaption && <div className="memory-card-heading">{title}</div>}
+            <div className="memory-card-title">{hasCaption ? caption : title}</div>
+          </div>
         </div>
       </div>
       <span className="preview-label">Scene preview <span>9:16</span></span>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { DEFAULT_MEMORY_HEADING } from './video'
 import type { Scene } from './video'
 
 export type Memory = Scene & { id: string; starter?: number; story?: (typeof MEMORY_IDEAS)[number]['id'] }
@@ -56,6 +57,10 @@ export function memoryHasContent(memory: Memory) {
 
 export function memoryIdea(memory: Memory) {
   return MEMORY_IDEAS.find((idea) => memory.story ? idea.id === memory.story : idea.title === memory.prompt)
+}
+
+export function memoryHeading(memory: Memory) {
+  return memory.prompt.trim() || memoryIdea(memory)?.title || DEFAULT_MEMORY_HEADING
 }
 
 export function applyStoryTemplate(memories: Memory[]): Memory[] {

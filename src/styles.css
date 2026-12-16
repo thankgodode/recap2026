@@ -222,7 +222,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .memory-card--media::after { position: absolute; inset: 0; z-index: -1; content: ''; background: linear-gradient(180deg, #110d1b8c, transparent 27%, transparent 53%, #110d1be0); }
 .memory-card-top { position: absolute; top: 6%; inset-inline: 8%; display: flex; justify-content: space-between; color: var(--accent); font-size: .7rem; font-weight: 660; letter-spacing: .13em; }
 .memory-card-camera { align-self: center; justify-self: center; color: var(--lavender); opacity: .8; }
-.memory-card-title { position: absolute; inset: auto 8% 9%; color: #faf4e9; font: 400 clamp(1.3rem, 2.7vw, 2.3rem)/1.05 var(--display); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.memory-card-copy { position: absolute; inset: auto 8% 9%; overflow-wrap: anywhere; }
+.memory-card-heading { margin-bottom: .5rem; color: var(--accent); font-size: .85rem; font-weight: 650; text-shadow: 0 1px 8px #110d1b; }
+.memory-card-title { color: #faf4e9; font: 400 clamp(1.3rem, 2.7vw, 2.3rem)/1.05 var(--display); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
 .preview-label { display: flex; justify-content: space-between; padding: 11px 3px 0; color: var(--muted); font-size: .78rem; }
 .preview-label span { color: var(--lavender); font-variant-numeric: tabular-nums; }
 

@@ -28,6 +28,7 @@ export const WIDTH = 720;
 export const HEIGHT = 1280;
 export const DURATION = 15;
 export const MAX_CLIP_DURATION = 30;
+export const DEFAULT_MEMORY_HEADING = 'A moment from 2026';
 const MIN_MEMORY_DURATION = 3;
 const FRAME_RATE = 30;
 const CLIP_LOAD_TIMEOUT = 10_000;
@@ -668,17 +669,19 @@ function drawScene(
   context.fillText('2026', WIDTH - edge, 72);
   context.textAlign = 'left';
 
+  const heading = scene.prompt.trim() || DEFAULT_MEMORY_HEADING;
   const caption = scene.caption.trim();
-  const title = caption || scene.prompt;
+  const hasCaption = Boolean(caption && caption !== heading);
+  const featureText = hasCaption ? caption : heading;
   const availableHeight = 300;
   let fontSize = media ? 62 : 72;
   context.font = `${fontSize}px Georgia, 'Times New Roman', serif`;
-  let lines = wrapLines(context, title, contentWidth);
+  let lines = wrapLines(context, featureText, contentWidth);
 
   while (lines.length * fontSize * 1.09 > availableHeight && fontSize > 23) {
     fontSize -= 2;
     context.font = `${fontSize}px Georgia, 'Times New Roman', serif`;
-    lines = wrapLines(context, title, contentWidth);
+    lines = wrapLines(context, featureText, contentWidth);
   }
 
   const lineHeight = fontSize * 1.09;
@@ -688,20 +691,24 @@ function drawScene(
     lines[maxLines - 1] = `${lines[maxLines - 1].slice(0, -1)}…`;
   }
 
-  context.save();
-  context.globalAlpha = opacity;
-  const titleTop = HEIGHT - 142 - lines.length * lineHeight;
-  if (caption && scene.prompt) {
+  const textTop = HEIGHT - 142 - lines.length * lineHeight;
+  if (hasCaption) {
+    context.save();
     context.fillStyle = style.accent;
-    context.font = '550 25px system-ui, sans-serif';
-    const promptLines = wrapLines(context, scene.prompt, contentWidth).slice(0, 2);
-    const promptTop = titleTop - 15 - promptLines.length * 31;
-    promptLines.forEach((line, index) => context.fillText(line, edge, promptTop + index * 31));
+    context.font = '600 30px system-ui, sans-serif';
+    context.shadowColor = '#110d1b';
+    context.shadowBlur = 8;
+    const headingLines = wrapLines(context, heading, contentWidth);
+    const headingTop = textTop - 15 - headingLines.length * 37;
+    headingLines.forEach((line, index) => context.fillText(line, edge, headingTop + index * 37));
+    context.restore();
   }
 
+  context.save();
+  context.globalAlpha = hasCaption ? opacity : 1;
   context.fillStyle = style.foreground;
   context.font = `${fontSize}px Georgia, 'Times New Roman', serif`;
-  lines.forEach((line, index) => context.fillText(line, edge, titleTop + index * lineHeight));
+  lines.forEach((line, index) => context.fillText(line, edge, textTop + index * lineHeight));
   context.restore();
 }
 
