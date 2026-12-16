@@ -56,7 +56,7 @@ Sharing the PNG cover directly from a phone requires HTTPS and a browser that su
 npm run serve -- --lan YOUR_WIFI_IP --lan-port 5174 --lan-cert /path/to/cert.pem --lan-key /path/to/key.pem
 ```
 
-Once the upload finishes, you can switch apps or lock your phone. Open **Background export** at the top of the same browser to find the MP4. The host keeps completed files for up to one hour.
+Once the upload finishes, you can switch apps or lock your phone. Open **Background export** at the top of the same browser to find the MP4. The host keeps completed files for up to one hour and can discard the oldest result sooner when its 12-job history fills.
 
 The prototype uses up to the first 30 seconds of one uploaded clip. A recap with a 30-second clip and two photos is 40 seconds long. Three photo memories run for 15 seconds, and longer lineups allow at least three seconds per memory. The export is a 720 × 1280 H.264 MP4 with captions and optional AAC background music. The original clip audio is muted. Drafts live during the editor session.
 

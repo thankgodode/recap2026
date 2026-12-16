@@ -187,6 +187,15 @@ export function createBackgroundExportHost({ renderOrigin, allowedOrigins, publi
     }
   }
 
+  function makeRoomForJob() {
+    forgetExpiredJobs();
+    if (jobs.size < MAX_SAVED_JOBS) return;
+
+    const history = [...jobs.values()];
+    const oldest = history.find(job => job.state === 'failed') ?? history.find(job => job.state === 'ready');
+    if (oldest) jobs.delete(oldest.id);
+  }
+
   const expiryTimer = setInterval(() => {
     forgetExpiredJobs();
     publicRateLimit.prune();
@@ -209,6 +218,11 @@ export function createBackgroundExportHost({ renderOrigin, allowedOrigins, publi
     signalBrowser(job, 'SIGTERM');
     job.stopTimer = setTimeout(() => signalBrowser(job, 'SIGKILL'), 3_000);
     job.stopTimer.unref();
+  }
+
+  function stopBrowserAfterResponse(job, response) {
+    if (response.destroyed) stopBrowser(job);
+    else response.once('close', () => stopBrowser(job));
   }
 
   function finishJob(job, state, error) {
@@ -255,8 +269,12 @@ export function createBackgroundExportHost({ renderOrigin, allowedOrigins, publi
         windowsHide: true,
       });
       job.browser = child;
-      child.once('error', () => finishJob(job, 'failed', 'The background renderer could not start Chrome.'));
-      child.once('close', () => {
+      child.once('error', error => {
+        if (job.state === 'rendering') console.warn('Could not start Chrome for a recap export.', { code: error.code });
+        finishJob(job, 'failed', 'The background renderer could not start Chrome.');
+      });
+      child.once('close', (code, signal) => {
+        if (job.state === 'rendering') console.warn('Chrome exited before the recap export finished.', { code, signal });
         finishJob(job, 'failed', 'The background renderer closed before the export was ready.');
         void releaseBrowser(job);
       });
@@ -284,9 +302,8 @@ export function createBackgroundExportHost({ renderOrigin, allowedOrigins, publi
 
   async function receiveJob(request, response, clientIp) {
     if (!chrome) throw new RequestError(503, 'The computer hosting the app needs Chrome for background export.');
-    forgetExpiredJobs();
     const pending = [...jobs.values()].filter(job => job.state === 'queued' || job.state === 'rendering').length;
-    if (pending + readingUploads >= MAX_PENDING_JOBS || jobs.size + readingUploads >= MAX_SAVED_JOBS) {
+    if (pending + readingUploads >= MAX_PENDING_JOBS) {
       throw new RequestError(429, 'The background renderer is busy. Try again shortly.');
     }
     const contentType = request.headers['content-type'];
@@ -320,6 +337,7 @@ export function createBackgroundExportHost({ renderOrigin, allowedOrigins, publi
     }
     if (closing) throw new RequestError(503, 'The background renderer is shutting down.');
     const job = { id: randomBytes(24).toString('hex'), state: 'queued', progress: 0, ...data };
+    makeRoomForJob();
     jobs.set(job.id, job);
     sendJson(response, 202, jobStatus(job));
     startNextJob();
@@ -385,14 +403,14 @@ export function createBackgroundExportHost({ renderOrigin, allowedOrigins, publi
       job.result = bytes;
       job.progress = 1;
       finishJob(job, 'ready');
-      response.once('finish', () => stopBrowser(job));
+      stopBrowserAfterResponse(job, response);
       return sendJson(response, 200, { ok: true });
     }
     if (action === 'fail') {
       const body = await readJson(request);
       const error = typeof body?.error === 'string' ? body.error.slice(0, 240) : 'The background renderer could not finish this recap.';
       finishJob(job, 'failed', error);
-      response.once('finish', () => stopBrowser(job));
+      stopBrowserAfterResponse(job, response);
       return sendJson(response, 200, { ok: true });
     }
     throw new RequestError(404, 'Renderer operation not found.');

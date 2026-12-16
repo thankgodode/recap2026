@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer, request } from 'node:http';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createBackgroundExportHost } from '../server/background-export.mjs';
 import { createExportRateLimiter } from '../server/export-rate-limit.mjs';
 
@@ -10,7 +11,6 @@ const apiHost = 'api.hornbil.xyz';
 const publicOrigin = `https://${apiHost}`;
 const exportPath = '/api/exports';
 const unknownJob = `${exportPath}/${'a'.repeat(48)}`;
-const invalidSpec = Buffer.from('--recap-test\r\nContent-Disposition: form-data; name="spec"\r\n\r\nnot JSON\r\n--recap-test--\r\n');
 
 async function startServer(server) {
   server.listen(0, '127.0.0.1');
@@ -33,7 +33,7 @@ async function createFixture(t) {
   const port = await startServer(local);
   const renderOrigin = `http://127.0.0.1:${port}`;
   const previousBrowser = process.env.RECAP_CHROME_BIN;
-  // The tests stop at malformed input and never launch a renderer.
+  // Node rejects Chrome's launch flags, producing a failed job without running a browser.
   const uid = process.getuid?.() === 0 ? t.mock.method(process, 'getuid', () => 1000) : undefined;
   try {
     process.env.RECAP_CHROME_BIN = process.execPath;
@@ -67,15 +67,16 @@ function send(port, path, { method = 'GET', headers, body } = {}) {
   });
 }
 
-function upload(headers = {}) {
+function upload(headers = {}, spec = 'not JSON') {
+  const body = Buffer.from(`--recap-test\r\nContent-Disposition: form-data; name="spec"\r\n\r\n${spec}\r\n--recap-test--\r\n`);
   return {
     method: 'POST',
     headers: {
       'Content-Type': 'multipart/form-data; boundary=recap-test',
-      'Content-Length': invalidSpec.length,
+      'Content-Length': body.length,
       ...headers,
     },
-    body: invalidSpec,
+    body,
   };
 }
 
@@ -144,6 +145,39 @@ test('public uploads share an IP quota, while reads and private previews stay av
   for (let attempt = 0; attempt < 4; attempt++) {
     assert.equal((await local(exportPath, upload())).status, 400);
   }
+});
+
+test('a full export history makes room only for a valid new export', async t => {
+  const { local } = await createFixture(t);
+  const spec = JSON.stringify({
+    scenes: [{ prompt: 'A memory', caption: 'A caption' }],
+    look: 'original',
+    effect: 'fade',
+  });
+  const jobPaths = [];
+  for (let index = 0; index < 12; index++) {
+    const response = await local(exportPath, upload({}, spec));
+    assert.equal(response.status, 202);
+    const jobPath = `${exportPath}/${JSON.parse(response.body).id}`;
+    jobPaths.push(jobPath);
+
+    const deadline = performance.now() + 5_000;
+    let state;
+    do {
+      const status = await local(jobPath);
+      assert.equal(status.status, 200);
+      state = JSON.parse(status.body).state;
+      if (state !== 'failed') await delay(10);
+    } while (state !== 'failed' && performance.now() < deadline);
+    assert.equal(state, 'failed');
+  }
+
+  assert.equal((await local(exportPath, upload())).status, 400);
+  assert.equal((await local(jobPaths[0])).status, 200);
+
+  assert.equal((await local(exportPath, upload({}, spec))).status, 202);
+  assert.equal((await local(jobPaths[0])).status, 404);
+  assert.equal((await local(jobPaths[1])).status, 200);
 });
 
 test('the upload quota resets after ten minutes', () => {
