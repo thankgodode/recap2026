@@ -38,6 +38,11 @@ const SCENE_FADE_OUT = 0.22;
 const LIGHT_LEAK_DURATION = 0.9;
 const HIGHLIGHT_OPEN_DURATION = 1.6;
 const HIGHLIGHT_CUT_DURATION = 0.32;
+const MOSAIC_ENTER_DURATION = 0.4;
+const MOSAIC_ZOOM_DURATION = 1.05;
+const MOSAIC_TILE_WIDTH = 300;
+const MOSAIC_TILE_HEIGHT = MOSAIC_TILE_WIDTH * HEIGHT / WIDTH;
+const MOSAIC_TILE_GAP = 18;
 const BITRATE = 3_500_000;
 const MUSIC_BITRATE = 128_000;
 const AAC_FRAME_SAMPLES = 1024;
@@ -87,6 +92,10 @@ type PreparedClip = ClipDecoder & {
 };
 
 type PreparedScene = Omit<Scene, 'media'> & { media?: PreparedImage | PreparedClip };
+type TimedPhoto = { photo: PreparedImage; start: number; end: number };
+type MosaicTile = { photo: PreparedImage; x: number; y: number };
+type PreparedMosaic = { zoomStart: number; tiles: MosaicTile[]; focus: MosaicTile };
+type MosaicFrame = { mosaic: PreparedMosaic; time: number };
 
 const styles = {
   original: { background: '#202052', foreground: '#f8f5e8', accent: '#e7ff5d', mat: '#2a2a64' },
@@ -603,6 +612,114 @@ function applyPhotoLook(context: CanvasRenderingContext2D, look: Look) {
   context.globalCompositeOperation = 'source-over';
 }
 
+function drawSceneBackground(context: CanvasRenderingContext2D, look: Look) {
+  const style = styles[look];
+  const background = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
+  background.addColorStop(0, style.mat);
+  background.addColorStop(0.64, style.background);
+  background.addColorStop(1, '#171321');
+  context.fillStyle = background;
+  context.fillRect(0, 0, WIDTH, HEIGHT);
+}
+
+function drawFramedMedia(
+  context: CanvasRenderingContext2D,
+  media: ClipFrame,
+  backdrop?: HTMLCanvasElement,
+  zoom = 0,
+) {
+  fitMedia(context, backdrop ?? media, -WIDTH * zoom / 2, -HEIGHT * zoom / 2,
+    WIDTH * (1 + zoom), HEIGHT * (1 + zoom), false);
+  if (backdrop) {
+    context.fillStyle = 'rgb(17 13 27 / 46%)';
+    context.fillRect(0, 0, WIDTH, HEIGHT);
+    fitMedia(context, media, 36, 138, WIDTH - 72, 818, true);
+  }
+}
+
+function drawMediaScrim(context: CanvasRenderingContext2D) {
+  const overlay = context.createLinearGradient(0, 0, 0, HEIGHT);
+  overlay.addColorStop(0, 'rgb(17 13 27 / 63%)');
+  overlay.addColorStop(0.25, 'rgb(17 13 27 / 0%)');
+  overlay.addColorStop(0.53, 'rgb(17 13 27 / 0%)');
+  overlay.addColorStop(0.78, 'rgb(17 13 27 / 51%)');
+  overlay.addColorStop(1, 'rgb(17 13 27 / 95%)');
+  context.fillStyle = overlay;
+  context.fillRect(0, 0, WIDTH, HEIGHT);
+}
+
+function smoothstep(progress: number) {
+  return progress * progress * (3 - 2 * progress);
+}
+
+function prepareMosaic(photos: readonly TimedPhoto[], midpoint: number): PreparedMosaic | undefined {
+  if (photos.length < 2) return;
+
+  // Find the nearest point where the target photo has room to fill the frame before the next cut.
+  let selection: { index: number; zoomStart: number } | undefined;
+  for (const [index, { start, end }] of photos.entries()) {
+    const earliest = start === 0 ? HIGHLIGHT_OPEN_DURATION + MOSAIC_ENTER_DURATION : start;
+    const latest = end - MOSAIC_ZOOM_DURATION - SCENE_FADE_OUT;
+    if (earliest > latest) continue;
+    const zoomStart = Math.max(earliest, Math.min(midpoint, latest));
+    if (!selection || Math.abs(zoomStart - midpoint) < Math.abs(selection.zoomStart - midpoint)) {
+      selection = { index, zoomStart };
+    }
+  }
+  if (!selection) return;
+
+  const first = Math.max(0, Math.min(selection.index - 1, photos.length - 4));
+  const selected = photos.slice(first, first + 4);
+  const rows = Math.ceil(selected.length / 2);
+  const gridHeight = rows * MOSAIC_TILE_HEIGHT + (rows - 1) * MOSAIC_TILE_GAP;
+  const tiles = selected.map(({ photo }, index) => {
+    const row = Math.floor(index / 2);
+    const columns = Math.min(2, selected.length - row * 2);
+    const rowWidth = columns * MOSAIC_TILE_WIDTH + (columns - 1) * MOSAIC_TILE_GAP;
+    return {
+      photo,
+      x: (WIDTH - rowWidth) / 2 + (index % 2) * (MOSAIC_TILE_WIDTH + MOSAIC_TILE_GAP),
+      y: (HEIGHT - gridHeight) / 2 + row * (MOSAIC_TILE_HEIGHT + MOSAIC_TILE_GAP),
+    };
+  });
+  return { zoomStart: selection.zoomStart, tiles, focus: tiles[selection.index - first] };
+}
+
+function drawMosaic(context: CanvasRenderingContext2D, { mosaic, time }: MosaicFrame, look: Look) {
+  const ease = smoothstep(Math.max(0, time / MOSAIC_ZOOM_DURATION));
+  const finalScale = WIDTH / MOSAIC_TILE_WIDTH;
+  const scale = 1 + (finalScale - 1) * ease;
+  const offsetX = -mosaic.focus.x * finalScale * ease;
+  const offsetY = -mosaic.focus.y * finalScale * ease;
+  const width = MOSAIC_TILE_WIDTH * scale;
+  const height = MOSAIC_TILE_HEIGHT * scale;
+
+  context.save();
+  if (time < 0) context.globalAlpha = smoothstep(1 + time / MOSAIC_ENTER_DURATION);
+  context.fillStyle = styles[look].mat;
+  context.fillRect(0, 0, WIDTH, HEIGHT);
+
+  for (const { photo, x, y } of mosaic.tiles) {
+    const left = x * scale + offsetX;
+    const top = y * scale + offsetY;
+    if (left >= WIDTH || top >= HEIGHT || left + width <= 0 || top + height <= 0) continue;
+    context.save();
+    context.translate(left, top);
+    context.scale(width / WIDTH, width / WIDTH);
+    context.beginPath();
+    context.roundRect(0, 0, WIDTH, HEIGHT, 24 * (1 - ease));
+    context.clip();
+    drawSceneBackground(context, look);
+    drawFramedMedia(context, photo.canvas, photo.backdrop);
+    applyPhotoLook(context, look);
+    context.restore();
+  }
+
+  // The last zoom frame uses exactly the same photo framing as the regular scene.
+  drawMediaScrim(context);
+  context.restore();
+}
+
 function drawHighlightOpening(
   context: CanvasRenderingContext2D,
   look: Look,
@@ -674,6 +791,7 @@ function drawScene(
   sceneIndex: number,
   sceneCount: number,
   openingPhotos: readonly HTMLCanvasElement[],
+  mosaicFrame?: MosaicFrame,
 ) {
   const style = styles[look];
   const edge = 58;
@@ -685,56 +803,31 @@ function drawScene(
   const opacity = Math.max(0, Math.min(entry, exit));
   const mediaOpacity = highlight ? 0.68 + opacity * 0.32 : opacity;
 
-  const background = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
-  background.addColorStop(0, style.mat);
-  background.addColorStop(0.64, style.background);
-  background.addColorStop(1, '#171321');
-  context.fillStyle = background;
-  context.fillRect(0, 0, WIDTH, HEIGHT);
-
-  if (media) {
+  drawSceneBackground(context, look);
+  if (media && (!mosaicFrame || mosaicFrame.time < 0)) {
     context.save();
     context.globalAlpha = mediaOpacity;
     const photoBackdrop = scene.media?.kind !== 'video' ? scene.media?.backdrop : undefined;
-    const backdrop = photoBackdrop ?? media;
-    if (effect === 'zoom' && scene.media?.kind === 'image') {
-      const progress = time / sceneDuration;
-      const eased = progress * progress * (3 - 2 * progress);
-      const zoom = 0.025 + 0.095 * eased;
-      fitMedia(context, backdrop, -WIDTH * zoom / 2, -HEIGHT * zoom / 2,
-        WIDTH * (1 + zoom), HEIGHT * (1 + zoom), false);
-    } else {
-      fitMedia(context, backdrop, 0, 0, WIDTH, HEIGHT, false);
-    }
-
-    if (photoBackdrop) {
-      context.fillStyle = 'rgb(17 13 27 / 46%)';
-      context.fillRect(0, 0, WIDTH, HEIGHT);
-      fitMedia(context, media, 36, 138, WIDTH - 72, 818, true);
-    }
+    const zoom = effect === 'zoom' && scene.media?.kind === 'image'
+      ? 0.025 + 0.095 * smoothstep(time / sceneDuration)
+      : 0;
+    drawFramedMedia(context, media, photoBackdrop, zoom);
 
     if (effect === 'light-leak' && time < LIGHT_LEAK_DURATION) {
       drawLightLeak(context, time, sceneIndex);
     }
 
     applyPhotoLook(context, look);
-
-    const overlay = context.createLinearGradient(0, 0, 0, HEIGHT);
-    overlay.addColorStop(0, 'rgb(17 13 27 / 63%)');
-    overlay.addColorStop(0.25, 'rgb(17 13 27 / 0%)');
-    overlay.addColorStop(0.53, 'rgb(17 13 27 / 0%)');
-    overlay.addColorStop(0.78, 'rgb(17 13 27 / 51%)');
-    overlay.addColorStop(1, 'rgb(17 13 27 / 95%)');
-    context.fillStyle = overlay;
-    context.fillRect(0, 0, WIDTH, HEIGHT);
+    drawMediaScrim(context);
     context.restore();
   }
+  if (mosaicFrame) drawMosaic(context, mosaicFrame, look);
 
   context.textBaseline = 'top';
   context.textAlign = 'left';
   if (opening) {
     drawHighlightOpening(context, look, time, edge, sceneCount, openingPhotos);
-  } else if (highlight && sceneIndex > 0 && time < HIGHLIGHT_CUT_DURATION) {
+  } else if (highlight && !mosaicFrame && sceneIndex > 0 && time < HIGHLIGHT_CUT_DURATION) {
     drawHighlightCut(context, style.accent, time, edge);
   }
 
@@ -814,9 +907,6 @@ export async function prepareRecap(scenes: readonly Scene[], signal?: AbortSigna
     throw error;
   }
 
-  const openingPhotos = preparedScenes
-    .flatMap(({ media }) => media && media.kind !== 'video' ? [media.canvas] : [])
-    .slice(0, 3);
   let totalFrames = 0;
   const stillTimelineFrames = Math.max(DURATION, preparedScenes.length * MIN_MEMORY_DURATION) * FRAME_RATE;
   const timeline = preparedScenes.map((scene, index) => {
@@ -828,6 +918,12 @@ export async function prepareRecap(scenes: readonly Scene[], signal?: AbortSigna
     return { scene, startFrame, endFrame: totalFrames };
   });
   const duration = totalFrames / FRAME_RATE;
+  const photos: TimedPhoto[] = timeline.flatMap(({ scene, startFrame, endFrame }) =>
+    scene.media && scene.media.kind !== 'video'
+      ? [{ photo: scene.media, start: startFrame / FRAME_RATE, end: endFrame / FRAME_RATE }]
+      : []);
+  const openingPhotos = photos.slice(0, 3).map(({ photo }) => photo.canvas);
+  const mosaic = prepareMosaic(photos, duration / 2);
   const renders = new WeakMap<HTMLCanvasElement, { tail: Promise<void>; request: symbol }>();
   const playingClips = new WeakMap<HTMLCanvasElement, PreparedClip>();
   const stillFrames = new WeakMap<HTMLCanvasElement, { sceneIndex: number; look: Look; effect: MotionEffect }>();
@@ -867,7 +963,13 @@ export async function prepareRecap(scenes: readonly Scene[], signal?: AbortSigna
         const activeLeak = effect === 'light-leak' && !!scene.media && localTime < LIGHT_LEAK_DURATION;
         const activeHighlight = effect === 'highlight-reel' &&
           localTime < (sceneIndex === 0 ? HIGHLIGHT_OPEN_DURATION : HIGHLIGHT_CUT_DURATION);
-        const still = mode !== 'export' && !clip && !movingPhoto && !activeLeak && !activeHighlight &&
+        const mosaicTime = mosaic && time - mosaic.zoomStart;
+        const mosaicFrame = effect === 'highlight-reel' && mosaic && mosaicTime !== undefined &&
+          mosaicTime > -MOSAIC_ENTER_DURATION && mosaicTime < MOSAIC_ZOOM_DURATION
+          ? { mosaic, time: mosaicTime }
+          : undefined;
+        // Mosaic motion can begin after a still frame of the same photo has been cached.
+        const still = mode !== 'export' && !clip && !movingPhoto && !activeLeak && !activeHighlight && !mosaicFrame &&
           (sceneIndex === 0 || localTime >= SCENE_FADE_IN) &&
           (sceneIndex === timeline.length - 1 || sceneDuration - localTime >= SCENE_FADE_OUT);
         const previousStill = stillFrames.get(canvas);
@@ -898,7 +1000,8 @@ export async function prepareRecap(scenes: readonly Scene[], signal?: AbortSigna
         if (canvas.height !== height) canvas.height = height;
         const context = getContext(canvas);
         context.setTransform(scale, 0, 0, scale, 0, 0);
-        drawScene(context, scene, media, look, effect, localTime, sceneDuration, sceneIndex, timeline.length, openingPhotos);
+        drawScene(context, scene, media, look, effect, localTime, sceneDuration, sceneIndex,
+          timeline.length, openingPhotos, mosaicFrame);
         if (still) stillFrames.set(canvas, { sceneIndex, look, effect });
         else stillFrames.delete(canvas);
       });
