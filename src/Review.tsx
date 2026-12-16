@@ -163,7 +163,7 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
       <section className="review-details" aria-labelledby="review-heading">
         <div className="workshop-overline"><span /> {example ? 'Example recap' : 'Final review'}</div>
         <h1 id="review-heading" className="workshop-heading review-heading" ref={heading} tabIndex={-1}>Your year, <em>in motion.</em></h1>
-        <p className="workshop-copy">{scenes.length ? 'Play it back, choose a look, and save a video you can post to WhatsApp Status or X.' : 'Add a photo, short clip, or caption to at least one memory to make your recap.'}</p>
+        <p className="workshop-copy">{scenes.length ? 'Play it back, choose a look, and save a video.' : 'Add a photo, short clip, or caption to at least one memory to make your recap.'}</p>
         {!!scenes.length && (
           <>
             <div className="look-label"><SlidersHorizontal size={17} aria-hidden="true" /> Choose a look</div>
@@ -255,7 +255,7 @@ export function Review({ scenes, heading, example, musicChoice, onMusicChange, l
               <div className="background-export-actions">
                 {canStart && (
                   <button type="button" className="button button--primary" disabled={background.available !== true || musicBlocked} onClick={() => void background.start(scenes, look, effect, music && { source: music.source, loop: loopMusic })}>
-                    <Monitor size={18} aria-hidden="true" /> Export in background
+                    <Monitor size={18} aria-hidden="true" /> Export
                   </button>
                 )}
                 <button type="button" className="text-button" disabled={background.uploading} onClick={onEdit}>Edit memories</button>

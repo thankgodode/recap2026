@@ -1,6 +1,6 @@
 # 2026 Recap
 
-Create a vertical year-in-review video from your own lineup of memories. Editing runs on the device. **Export in background** sends the selected media to the video export server.
+Create a vertical year-in-review video from your own lineup of memories. Editing runs on the device. **Export** sends the selected media to the video export server.
 
 ## Run locally
 
@@ -42,7 +42,7 @@ The API allows the exact origin supplied as `--frontend-origin`. Set it to the a
 2. Open **Memories** and choose **Use this story** to start with a chapter title, a quiet win, a screenshot with a story, and a note to 2027. You can also add your own memories and reorder the lineup. Regular portrait photos fill the frame. Square, wide, and very tall photos fit over a blurred backdrop. Use **Fit screenshot** to fit a screenshot manually or **Play clip** to check the video segment that will be used.
 3. After your first photo or caption, choose **Reveal my 2026** to see it right away or **Add another memory** to keep going. You can also start the reveal from **Memories**. Tap through your filled memories, then choose one for a portrait cover. **Share cover** uses the phone’s share menu on supported browsers. You can also download the cover as a PNG.
 4. Open **Review** to choose a color look and an effect. The default **Highlight reel** opens with a short year card and adds a quick accent at each cut. With two or more photos or screenshots, a mosaic zooms into one memory near the middle of the video. **Slow zoom** adds movement to photos, and **Light leak** adds a soft glow. **Easy Going** is selected by default. Open **Browse soundtracks** to listen to the bundled tracks, upload an MP3, M4A, or WAV under 30 MB, or choose **No music**. The choice carries through to the reveal, video preview, and exported MP4. Bundled tracks loop for longer recaps, and the export fades the music out. If playback needs a tap, choose **Play with sound**. See the [soundtrack credits](public/soundtracks/credits.md) for sources and licenses.
-5. Choose **Export in background**. When the video is ready, use **Download background MP4** to save it. You can attach the downloaded video from WhatsApp’s Updates tab or in the X post composer.
+5. Choose **Export**. When the video is ready, use **Download background MP4** to save it. You can attach the downloaded video from WhatsApp’s Updates tab or in the X post composer.
 
 ## Background export
 
@@ -56,7 +56,7 @@ Sharing the PNG cover directly from a phone requires HTTPS and a browser that su
 npm run serve -- --lan YOUR_WIFI_IP --lan-port 5174 --lan-cert /path/to/cert.pem --lan-key /path/to/key.pem
 ```
 
-Once the upload finishes, you can switch apps or lock your phone. Open **Background export** at the top of the same browser to find the MP4. The host keeps completed files for up to one hour and can discard the oldest result sooner when its 12-job history fills.
+Once the upload finishes, you can switch apps or lock your phone. Select **Export** in the site header in the same browser to find the MP4. The host keeps completed files for up to one hour and can discard the oldest result sooner when its 12-job history fills.
 
 The prototype uses up to the first 30 seconds of one uploaded clip. A recap with a 30-second clip and two photos is 40 seconds long. Three photo memories run for 15 seconds, and longer lineups allow at least three seconds per memory. The export is a 720 × 1280 H.264 MP4 with captions and optional AAC background music. The original clip audio is muted. Drafts live during the editor session.
 

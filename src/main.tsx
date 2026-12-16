@@ -62,11 +62,11 @@ function SiteLayout() {
           <span className="brand-icon"><Aperture aria-hidden="true" size={22} strokeWidth={2.3} /></span>
           <span>recap<span className="brand-year"> ’26</span></span>
         </Link>
-        {backgroundExport ? (
-          <Link to="/create" search={(current) => ({ view: 'review', example: current.example })} className="header-domain header-export">
-            Background export
+        {backgroundExport && (
+          <Link to="/create" search={(current) => ({ view: 'review', example: current.example })} className="button button--secondary button--compact">
+            Export
           </Link>
-        ) : <span className="header-domain">hornbil.xyz</span>}
+        )}
       </header>
       <Outlet />
     </div>

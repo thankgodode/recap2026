@@ -34,6 +34,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   height: 78px;
   margin-inline: auto;
   border-bottom: 1px solid var(--line);
+  border-image: linear-gradient(90deg, var(--accent), var(--lavender)) 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -62,8 +63,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   color: #1b2010;
 }
 .brand-year { color: var(--lavender); }
-.header-domain { color: var(--muted); font-size: .85rem; letter-spacing: .02em; }
-.header-export { color: var(--lavender); text-underline-offset: 3px; }
 
 .button, .text-button, .icon-button {
   display: inline-flex;
