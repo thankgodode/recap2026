@@ -24,6 +24,7 @@ type ReviewProps = {
 }
 
 const effects = [
+  { value: 'highlight-reel', label: 'Highlight reel', Icon: Film },
   { value: 'fade', label: 'Soft fade', Icon: Blend },
   { value: 'zoom', label: 'Slow zoom', Icon: Scaling },
   { value: 'light-leak', label: 'Light leak', Icon: Sun },

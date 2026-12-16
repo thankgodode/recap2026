@@ -34,7 +34,7 @@ export default function Editor({ location, example, onNavigate, onMakeRecap }: E
   const [error, setError] = useState('')
   const [musicChoice, setMusicChoice] = useState<SoundtrackChoice>({ kind: 'library', id: DEFAULT_SOUNDTRACK.id })
   const [look, setLook] = useState<Look>('original')
-  const [effect, setEffect] = useState<MotionEffect>('fade')
+  const [effect, setEffect] = useState<MotionEffect>('highlight-reel')
   const [checking, setChecking] = useState(false)
   const [dragging, setDragging] = useState(false)
   const dragDepth = useRef(0)

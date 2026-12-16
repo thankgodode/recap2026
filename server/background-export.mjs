@@ -101,7 +101,7 @@ function readSpec(form) {
   }
   if (!Array.isArray(spec?.scenes) || !spec.scenes.length || spec.scenes.length > 120 ||
       !['original', 'warm', 'mono'].includes(spec.look) ||
-      !['fade', 'zoom', 'light-leak'].includes(spec.effect)) {
+      !['highlight-reel', 'fade', 'zoom', 'light-leak'].includes(spec.effect)) {
     throw new RequestError(400, 'Invalid recap export.');
   }
   const uploads = new Map();

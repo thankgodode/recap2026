@@ -36,6 +36,8 @@ const PREVIEW_SCALE = 0.5;
 const SCENE_FADE_IN = 0.28;
 const SCENE_FADE_OUT = 0.22;
 const LIGHT_LEAK_DURATION = 0.9;
+const HIGHLIGHT_OPEN_DURATION = 1.6;
+const HIGHLIGHT_CUT_DURATION = 0.32;
 const BITRATE = 3_500_000;
 const MUSIC_BITRATE = 128_000;
 const AAC_FRAME_SAMPLES = 1024;
@@ -44,7 +46,7 @@ const AUDIO_CHUNK_FRAMES = AAC_FRAME_SAMPLES * 16;
 class ClipReadError extends Error {}
 
 export type Look = 'original' | 'warm' | 'mono';
-export type MotionEffect = 'fade' | 'zoom' | 'light-leak';
+export type MotionEffect = 'highlight-reel' | 'fade' | 'zoom' | 'light-leak';
 
 type ClipMedia = { kind: 'video'; src: File | string };
 type ImageMedia = { kind: 'image' | 'screenshot'; src: File | string };
@@ -593,6 +595,74 @@ function drawLightLeak(context: CanvasRenderingContext2D, time: number, sceneInd
   context.restore();
 }
 
+function applyPhotoLook(context: CanvasRenderingContext2D, look: Look) {
+  if (look === 'original') return;
+  context.globalCompositeOperation = look === 'mono' ? 'saturation' : 'source-over';
+  context.fillStyle = look === 'mono' ? '#888' : 'rgb(228 118 62 / 17%)';
+  context.fillRect(0, 0, WIDTH, HEIGHT);
+  context.globalCompositeOperation = 'source-over';
+}
+
+function drawHighlightOpening(
+  context: CanvasRenderingContext2D,
+  look: Look,
+  time: number,
+  edge: number,
+  sceneCount: number,
+  photos: readonly HTMLCanvasElement[],
+) {
+  const style = styles[look];
+  const opacity = Math.min(1, (HIGHLIGHT_OPEN_DURATION - time) / 0.38);
+  const rise = 14 * (1 - Math.min(1, time / 0.45)) ** 3;
+  context.save();
+  context.globalAlpha = opacity;
+
+  const scrim = context.createLinearGradient(0, 145, 0, 708);
+  scrim.addColorStop(0, 'rgb(17 13 27 / 80%)');
+  scrim.addColorStop(0.54, 'rgb(17 13 27 / 66%)');
+  scrim.addColorStop(1, 'rgb(17 13 27 / 0%)');
+  context.fillStyle = scrim;
+  context.fillRect(0, 0, WIDTH, 708);
+
+  context.fillStyle = style.accent;
+  context.font = '800 172px system-ui, sans-serif';
+  context.fillText('2026', edge - 9, 200 + rise);
+  context.fillStyle = style.foreground;
+  context.font = '600 32px system-ui, sans-serif';
+  context.fillText(sceneCount === 1 ? '1 memory' : `${sceneCount} memories`, edge, 402 + rise);
+
+  if (photos.length > 1) {
+    photos.forEach((photo, index) => {
+      const reveal = Math.max(0, Math.min(1, (time + 0.12 - index * 0.07) / 0.28));
+      const x = edge + index * 163;
+      const y = 470 + index * 10 + 23 * (1 - reveal) ** 2;
+      context.save();
+      context.globalAlpha *= reveal;
+      context.beginPath();
+      context.roundRect(x, y, 148, 150, 12);
+      context.clip();
+      fitMedia(context, photo, x, y, 148, 150, false);
+      applyPhotoLook(context, look);
+      context.strokeStyle = style.foreground;
+      context.lineWidth = 3;
+      context.stroke();
+      context.restore();
+    });
+  }
+
+  context.restore();
+}
+
+function drawHighlightCut(context: CanvasRenderingContext2D, accent: string, time: number, edge: number) {
+  const progress = time / HIGHLIGHT_CUT_DURATION;
+  const width = (WIDTH - edge * 2) * (1 - (1 - progress) ** 3);
+  context.save();
+  context.globalAlpha = 1 - progress;
+  context.fillStyle = accent;
+  context.fillRect(edge, 115, width, 4);
+  context.restore();
+}
+
 function drawScene(
   context: CanvasRenderingContext2D,
   scene: PreparedScene,
@@ -603,13 +673,17 @@ function drawScene(
   sceneDuration: number,
   sceneIndex: number,
   sceneCount: number,
+  openingPhotos: readonly HTMLCanvasElement[],
 ) {
   const style = styles[look];
   const edge = 58;
   const contentWidth = WIDTH - 2 * edge;
+  const highlight = effect === 'highlight-reel';
+  const opening = highlight && sceneIndex === 0 && time < HIGHLIGHT_OPEN_DURATION;
   const entry = sceneIndex === 0 ? 1 : Math.min(1, time / SCENE_FADE_IN);
   const exit = sceneIndex === sceneCount - 1 ? 1 : Math.min(1, (sceneDuration - time) / SCENE_FADE_OUT);
   const opacity = Math.max(0, Math.min(entry, exit));
+  const mediaOpacity = highlight ? 0.68 + opacity * 0.32 : opacity;
 
   const background = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
   background.addColorStop(0, style.mat);
@@ -620,7 +694,7 @@ function drawScene(
 
   if (media) {
     context.save();
-    context.globalAlpha = opacity;
+    context.globalAlpha = mediaOpacity;
     const photoBackdrop = scene.media?.kind !== 'video' ? scene.media?.backdrop : undefined;
     const backdrop = photoBackdrop ?? media;
     if (effect === 'zoom' && scene.media?.kind === 'image') {
@@ -643,12 +717,7 @@ function drawScene(
       drawLightLeak(context, time, sceneIndex);
     }
 
-    if (look !== 'original') {
-      context.globalCompositeOperation = look === 'mono' ? 'saturation' : 'source-over';
-      context.fillStyle = look === 'mono' ? '#888' : 'rgb(228 118 62 / 17%)';
-      context.fillRect(0, 0, WIDTH, HEIGHT);
-      context.globalCompositeOperation = 'source-over';
-    }
+    applyPhotoLook(context, look);
 
     const overlay = context.createLinearGradient(0, 0, 0, HEIGHT);
     overlay.addColorStop(0, 'rgb(17 13 27 / 63%)');
@@ -662,12 +731,21 @@ function drawScene(
   }
 
   context.textBaseline = 'top';
+  context.textAlign = 'left';
+  if (opening) {
+    drawHighlightOpening(context, look, time, edge, sceneCount, openingPhotos);
+  } else if (highlight && sceneIndex > 0 && time < HIGHLIGHT_CUT_DURATION) {
+    drawHighlightCut(context, style.accent, time, edge);
+  }
+
   context.fillStyle = style.accent;
   context.font = '600 26px system-ui, sans-serif';
   context.fillText('MY YEAR', edge, 72);
+  context.save();
+  if (opening) context.globalAlpha = Math.max(0, 1 - (HIGHLIGHT_OPEN_DURATION - time) / 0.38);
   context.textAlign = 'right';
   context.fillText('2026', WIDTH - edge, 72);
-  context.textAlign = 'left';
+  context.restore();
 
   const heading = scene.prompt.trim() || DEFAULT_MEMORY_HEADING;
   const caption = scene.caption.trim();
@@ -705,7 +783,7 @@ function drawScene(
   }
 
   context.save();
-  context.globalAlpha = hasCaption ? opacity : 1;
+  context.globalAlpha = hasCaption && !highlight ? opacity : 1;
   context.fillStyle = style.foreground;
   context.font = `${fontSize}px Georgia, 'Times New Roman', serif`;
   lines.forEach((line, index) => context.fillText(line, edge, textTop + index * lineHeight));
@@ -736,6 +814,9 @@ export async function prepareRecap(scenes: readonly Scene[], signal?: AbortSigna
     throw error;
   }
 
+  const openingPhotos = preparedScenes
+    .flatMap(({ media }) => media && media.kind !== 'video' ? [media.canvas] : [])
+    .slice(0, 3);
   let totalFrames = 0;
   const stillTimelineFrames = Math.max(DURATION, preparedScenes.length * MIN_MEMORY_DURATION) * FRAME_RATE;
   const timeline = preparedScenes.map((scene, index) => {
@@ -784,7 +865,9 @@ export async function prepareRecap(scenes: readonly Scene[], signal?: AbortSigna
         const height = HEIGHT * scale;
         const movingPhoto = effect === 'zoom' && scene.media?.kind === 'image';
         const activeLeak = effect === 'light-leak' && !!scene.media && localTime < LIGHT_LEAK_DURATION;
-        const still = mode !== 'export' && !clip && !movingPhoto && !activeLeak &&
+        const activeHighlight = effect === 'highlight-reel' &&
+          localTime < (sceneIndex === 0 ? HIGHLIGHT_OPEN_DURATION : HIGHLIGHT_CUT_DURATION);
+        const still = mode !== 'export' && !clip && !movingPhoto && !activeLeak && !activeHighlight &&
           (sceneIndex === 0 || localTime >= SCENE_FADE_IN) &&
           (sceneIndex === timeline.length - 1 || sceneDuration - localTime >= SCENE_FADE_OUT);
         const previousStill = stillFrames.get(canvas);
@@ -815,7 +898,7 @@ export async function prepareRecap(scenes: readonly Scene[], signal?: AbortSigna
         if (canvas.height !== height) canvas.height = height;
         const context = getContext(canvas);
         context.setTransform(scale, 0, 0, scale, 0, 0);
-        drawScene(context, scene, media, look, effect, localTime, sceneDuration, sceneIndex, timeline.length);
+        drawScene(context, scene, media, look, effect, localTime, sceneDuration, sceneIndex, timeline.length, openingPhotos);
         if (still) stillFrames.set(canvas, { sceneIndex, look, effect });
         else stillFrames.delete(canvas);
       });
