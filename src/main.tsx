@@ -1,7 +1,6 @@
 import { StrictMode, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createRootRoute, createRoute, createRouter, Link, Outlet, RouterProvider } from '@tanstack/react-router'
-import { Aperture } from 'lucide-react'
 import { useSavedBackgroundExport } from './backgroundExport'
 import { Home } from './Home'
 import type { EditorLocation } from './Editor'
@@ -59,7 +58,7 @@ function SiteLayout() {
     <div className="site-shell">
       <header className="site-header">
         <Link to="/" className="wordmark" aria-label="2026 Recap home">
-          <span className="brand-icon"><Aperture aria-hidden="true" size={22} strokeWidth={2.3} /></span>
+          <img src="/favicon.svg" width={35} height={35} alt="" />
           <span>recap<span className="brand-year"> ’26</span></span>
         </Link>
         {backgroundExport && (

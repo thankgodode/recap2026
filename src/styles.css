@@ -53,15 +53,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   letter-spacing: -.045em;
 }
 
-.brand-icon {
-  display: grid;
-  place-items: center;
-  width: 35px;
-  height: 35px;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #1b2010;
-}
 .brand-year { color: var(--lavender); }
 
 .button, .text-button, .icon-button {
